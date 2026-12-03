@@ -40,6 +40,23 @@ jobs:
           fi
           echo "All $(wc -l < /tmp/used.txt) keys are known to the schema."
 
+      - name: Fetch the Antigravity CLI settings schema
+        run: curl -fsSL https://antigravity.google/schemas/v1/settings.json -o /tmp/agy-schema.json
+
+      - name: Validate agy-settings.json values
+        run: pipx run check-jsonschema --schemafile /tmp/agy-schema.json agy-settings.json
+
+      # The CLI keeps keys it does not recognize, so the schema allows them.
+      - name: Reject unknown agy-settings.json keys
+        run: |
+          unknown=$(jq -r --slurpfile schema /tmp/agy-schema.json \
+            'keys[] | select(. as $k | $schema[0].properties | has($k) | not)' agy-settings.json)
+          if [ -n "$unknown" ]; then
+            echo "Unknown agy-settings.json keys:" >&2
+            echo "$unknown" >&2
+            exit 1
+          fi
+
       # The image build validates these files with `codex --strict-config` and
       # `herdr config check`; this is the syntax gate for pushes that skip it.
       - name: Check the TOML configs parse

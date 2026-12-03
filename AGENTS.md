@@ -77,8 +77,11 @@ manually dispatched release workflow.
 This image is for trusted IaaS development with operator-provided cluster
 access. Codex uses `approval_policy = "never"` and
 `sandbox_mode = "danger-full-access"`; Claude Code uses
-`permissions.defaultMode = "bypassPermissions"`
-([Codex permissions](https://developers.openai.com/codex/agent-approvals-security),
+`permissions.defaultMode = "bypassPermissions"`; the Antigravity CLI (`agy`)
+uses `toolPermission = "always-proceed"`, `agentMode = "accept-edits"`, and
+`allowNonWorkspaceAccess = true` in `agy-settings.json`
+([Antigravity settings](https://antigravity.google/docs/settings?tab=cli),
+[Codex permissions](https://developers.openai.com/codex/agent-approvals-security),
 [Claude permission modes](https://code.claude.com/docs/en/permission-modes#skip-all-checks-with-bypasspermissions-mode)).
 The image runs the CLIs as `node`. Keep authorization and review-only behavior
 in the shared operating principles; CLI permission bypass does not enlarge the
@@ -129,12 +132,22 @@ release tolerates that state, install it on `PATH` again and remove the script
 and its build check.
 
 Herdr installs its session hooks after the baked settings. The smoke test
-checks that its Claude and Codex integrations are current and that Claude's
-`SessionStart` hook exists. The settings contain no custom approval hooks.
+checks that its Claude, Codex, and `antigravity-cli` integrations are current
+and that Claude's `SessionStart` hook exists. The settings contain no custom
+approval hooks.
+
+`agy` signs in with a Google account. With no D-Bus session bus in the Pod, it
+skips the operating-system keyring and keeps the token in its own file-based
+storage (Antigravity CLI 1.5.22 changelog, `agy changelog`). Do not add a
+session bus or keyring daemon: `gnome-keyring` pulls in GTK and systemd
+packages, and a bus with a locked keyring makes `agy` fail with
+`secret keyring is locked`
+([troubleshooting](https://antigravity.google/docs/cli/troubleshooting)).
 
 The official Herdr skill tracks `master` independently of the binary version.
 Keep its remote `ADD` so upstream changes invalidate cached skill layers, and
-install the same downloaded file into both agents' user-level skill directories.
+install the same downloaded file into the three agents' user-level skill
+directories.
 Do not replace it with the release-matched `herdr --skill` output. Version skew
 is intentional; the installed CLI remains the authority for supported commands
 ([official skill](https://github.com/herdrdev/herdr/blob/master/skills/herdr/SKILL.md)).

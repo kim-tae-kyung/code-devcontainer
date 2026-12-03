@@ -1,6 +1,6 @@
 # Coding Agent Sandbox
 
-A container image for AI-assisted software development, bundling the Anthropic Claude Code and OpenAI Codex CLIs with the tooling an agent needs. It is built on a Node.js/TypeScript base and is run primarily as a long-lived **Kubernetes pod** (or any local Docker/Podman container).
+A container image for AI-assisted software development, bundling the Anthropic Claude Code, OpenAI Codex, and Google Antigravity CLIs with the tooling an agent needs. It is built on a Node.js/TypeScript base and is run primarily as a long-lived **Kubernetes pod** (or any local Docker/Podman container).
 
 **Ephemeral by design; no backward compatibility.** Each build produces a new
 image, and a Pod is disposable: to pick up a change, start a new Pod from the
@@ -15,10 +15,11 @@ existing Pods or older CLI releases.
 - **AI Tools**:
   - **Claude Code** (Anthropic) — installed via the official native installer
   - `@openai/codex` — installed via npm
+  - **Antigravity CLI** (`agy`, Google) — installed via the [official installer](https://antigravity.google/docs/install?tab=cli), which verifies the release's SHA-512 checksum
 - **Browser server** (pre-configured for **both** Claude Code and Codex):
   - **Playwright** — headless Chromium browser automation for UI testing/debugging in containers (both CLIs run the same pinned local MCP server)
 - **Development Tools**: `git`, `gh`, `glab`, `jq`, `ripgrep`, `nvim` (default editor), `tree`, and common networking utilities. The image installs the latest stable Neovim from its [official release assets](https://github.com/neovim/neovim/releases), verifies the SHA-256 digest, and requires version 0.12 or newer. It also installs the latest stable `kubectl` for its target architecture using the [official binary and checksum](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/), and the latest stable GitLab CLI from its [official releases](https://gitlab.com/gitlab-org/cli/-/releases) with SHA-256 verification.
-- **Terminal multiplexer**: the latest stable Herdr release, with Claude Code and Codex session integrations.
+- **Terminal multiplexer**: the latest stable Herdr release, with Claude Code, Codex, and Antigravity CLI session integrations.
 - **LSP Support**: `gopls`, `pyright`, `typescript-language-server`, and `rust-analyzer` are connected to Neovim's native LSP client and Claude Code's official code-intelligence plugins. TypeScript stays on the latest 6.x release for compatibility with the [language server](https://github.com/typescript-language-server/typescript-language-server#installing); Rust includes `rust-src` and `rustfmt`.
 - **Codex from Claude Code**: two model-invocable Claude Code skills, `codex` (delegate a task, review a plan, or run Codex's native code review) and `codex-imagegen` (raster images through Codex's bundled `imagegen` skill), both driving `codex exec` non-interactively — no plugin and no MCP bridge.
 
@@ -89,11 +90,17 @@ image's default file. Each missing source is skipped independently. If
 copying or permission setup fails, the launcher exits with an error before
 printing the connection command.
 
-Sign in Claude Code and Codex from a Herdr pane (see [First connection](#first-connection)).
+Sign in Claude Code, Codex, and `agy` from a Herdr pane (see [First connection](#first-connection)).
 For Claude Code, open the printed URL locally and paste the login code
 ([container login flow](https://code.claude.com/docs/en/troubleshoot-install#oauth-login-fails-in-wsl2-ssh-or-containers)).
 For Codex, enable device-code login for your account or workspace
 ([headless authentication](https://learn.chatgpt.com/docs/auth#login-on-headless-devices)).
+For `agy`, sign in with your Google account: open the printed URL locally and
+paste the authorization code back into the pane. The Pod has no D-Bus session
+bus, so `agy` skips the operating-system keyring and keeps the token in its own
+file-based storage in the Pod, which ends with the Pod (Antigravity CLI 1.5.22
+changelog, `agy changelog`). An API key or Application Default Credentials
+also work; see [Antigravity CLI authentication](https://antigravity.google/docs/install?tab=cli).
 The GitHub CLI in the Pod reuses the launcher's token from the copied
 `hosts.yml`; check it with `gh auth status` instead of signing in again. Each
 `gh auth login` issues a new OAuth token, and GitHub keeps at most ten per user,
@@ -170,9 +177,11 @@ Pod with its Herdr client still attached. Herdr sizes panes for the most
 recently active client, so a later connection with a different terminal size
 resizes every pane when it attaches and again when it detaches.
 
-The image installs Herdr's official Claude Code and Codex integrations for
-native agent-session restoration. It also installs the latest official `herdr`
-skill from the upstream `master` branch for both agents
+The image installs Herdr's official Claude Code, Codex, and Antigravity CLI
+(`antigravity-cli`) integrations for native agent-session restoration
+([Herdr integrations](https://herdr.dev/tui/docs/integrations/)). It also
+installs the latest official `herdr` skill from the upstream `master` branch for
+all three agents
 ([official skill source](https://github.com/herdrdev/herdr/blob/master/skills/herdr/SKILL.md)).
 The skill activates only when Herdr is explicitly requested and the agent is
 running in a Herdr-managed pane (`HERDR_ENV=1`).
@@ -192,13 +201,14 @@ installed, run:
   test -s "$herdr_skill"
   test "$(head -n 1 "$herdr_skill")" = '---'
   grep -q '^name: herdr$' "$herdr_skill"
-  for skill_root in "$HOME/.claude/skills" "$HOME/.agents/skills"; do
+  for skill_root in "$HOME/.claude/skills" "$HOME/.agents/skills" "$HOME/.gemini/config/skills"; do
     install -d "$skill_root/herdr"
     install -m 0644 "$herdr_skill" "$skill_root/herdr/SKILL.md"
     cmp "$herdr_skill" "$skill_root/herdr/SKILL.md"
   done
   herdr integration install claude
   herdr integration install codex
+  herdr integration install antigravity-cli
   herdr integration status
 )
 ```
@@ -206,15 +216,17 @@ installed, run:
 Rerun this procedure to refresh local skills and integrations; it does not
 install an automatic updater. The user-level locations make the skill
 available across projects in [Claude Code](https://code.claude.com/docs/en/skills#choose-where-skills-load)
-and [Codex](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills).
+[Codex](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills),
+and the [Antigravity CLI](https://antigravity.google/docs/skills).
 
 ### First connection
 
-In a new Pod, sign in both agents from a Herdr pane:
+In a new Pod, sign in each agent from a Herdr pane:
 
 ```bash
 claude auth login
 codex login --device-auth
+agy    # open the printed URL locally, then paste the authorization code
 ```
 
 Then open `/hooks` in the first Codex session and trust Herdr's `SessionStart`
@@ -452,6 +464,14 @@ is not an assumption or a control provided by this repository.
   Codex needs no permission flag: `approval_policy` and `sandbox_mode` in its
   config already match `--yolo` ([Codex CLI reference](https://learn.chatgpt.com/docs/cli/reference)).
   Its alias adds only `--no-daemon` (see [Terminal integration](#terminal-integration)).
+- **Antigravity CLI** uses `toolPermission = "always-proceed"`,
+  `agentMode = "accept-edits"`, and `allowNonWorkspaceAccess = true`, so
+  commands, web requests, MCP tools, and file edits inside and outside the
+  workspace run without asking; deny rules still apply, and a Gemini Enterprise
+  administrator's review requirements take precedence
+  ([settings reference](https://antigravity.google/docs/settings?tab=cli),
+  [permissions](https://antigravity.google/docs/permissions)). `agy` needs no
+  alias: the baked settings already grant this.
 
 The CLIs run as `node`. Kubernetes API authority depends on the Pod's selected
 ServiceAccount and cluster RBAC. The launcher retains token-mount defaults and
@@ -470,15 +490,17 @@ Files baked into the image at build time:
 
 - `claude-settings.json` → `~/.claude/settings.json` (Claude Code permissions, auto mode classifier context, and behavior)
 - `codex-config.toml` → `~/.codex/config.toml` (Codex model, sandbox, MCP servers)
-- `operating-principles.md` → `~/.claude/CLAUDE.md` **and** `~/.codex/AGENTS.md` (global agent instructions)
+- `operating-principles.md` → `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, **and** `~/.gemini/AGENTS.md` (global agent instructions)
+- `agy-settings.json` → `~/.gemini/antigravity-cli/settings.json` (Antigravity CLI permissions and notifications)
 - `herdr-config.toml` → `~/.config/herdr/config.toml`
 - `bash_aliases` → `~/.bash_aliases` (interactive Claude permission bypass and in-process Codex)
 - `scripts/herdr` → `/usr/local/bin/herdr` (waits for a terminal size, then runs `/opt/herdr/herdr`)
 - `nvim/init.lua` → `~/.config/nvim/init.lua` (native DiffTool and LSP)
 - `.claude/skills/` → `~/.claude/skills/` (Claude Code skills: `codex`, `codex-imagegen`)
 
-The build also installs Herdr's generated Claude Code and Codex hooks, and
-writes the latest upstream `herdr` skill to both user-level skill directories.
+The build also installs Herdr's generated Claude Code, Codex, and Antigravity
+CLI hooks, and writes the latest upstream `herdr` skill to the three user-level
+skill directories.
 Codex skips a hook until you trust it, and full-access settings do not bypass that check.
 On the first Codex start in a new Pod, open `/hooks` when prompted and trust
 Herdr's `SessionStart` hook; Codex saves the trust in `~/.codex/config.toml`
@@ -551,7 +573,10 @@ holds the agent-specific rationale:
   [Fable 5.2 prompting guidance](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2)).
 
 The image installs the shared principles as each CLI's user-level instruction
-file: `~/.claude/CLAUDE.md` and `~/.codex/AGENTS.md`. Claude Code has no
+file: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, and `~/.gemini/AGENTS.md`.
+The Antigravity CLI also reads `AGENTS.md` or `GEMINI.md` from the workspace
+and its parent folders up to the repository root
+([Antigravity rules](https://antigravity.google/docs/rules)). Claude Code has no
 user-level `AGENTS.md`. In a workspace repository, Codex reads `AGENTS.md`.
 Claude Code reads it too when the repository has no `CLAUDE.md`, `.claude/CLAUDE.md`,
 or `CLAUDE.local.md`; **Project instructions** in `/config` changes this. A
@@ -646,10 +671,13 @@ For Ghostty on macOS, enable notification permission and
 `desktop-notifications = true`
 ([Ghostty option reference](https://ghostty.org/docs/config/reference#desktop-notifications)).
 
-Both CLIs additionally ring the terminal bell as a fallback:
-`"preferredNotifChannel": "terminal_bell"` for Claude Code and
+The CLIs additionally ring the terminal bell as a fallback:
+`"preferredNotifChannel": "terminal_bell"` for Claude Code,
 `notification_method = "bel"` with `notification_condition = "always"` for
-Codex. Panes run with `TERM_PROGRAM=herdr`, and Herdr forwards a pane's BEL to
+Codex, and `"notifications": true` for the Antigravity CLI, which rings the
+bell when it needs approval or an answer, or finishes its turn
+([settings reference](https://antigravity.google/docs/settings?tab=cli)).
+Panes run with `TERM_PROGRAM=herdr`, and Herdr forwards a pane's BEL to
 the outer terminal but keeps OSC 9 and OSC 777 for agent detection. Ghostty
 reacts to the bell by bouncing the dock icon while unfocused and marking the
 tab title by default ([Claude terminal notifications](https://code.claude.com/docs/en/terminal-config#get-a-terminal-bell-or-notification),
@@ -672,7 +700,7 @@ Claude Remote Control is enabled for every interactive session in the baked-in s
 
 ### Continuous integration
 
-`ci.yml` runs on every pull request and on pushes to `main`, and supports manual dispatch. It validates `claude-settings.json` against the [published settings schema](https://json.schemastore.org/claude-code-settings.json) and additionally compares key sets, because the schema allows additional properties and would otherwise accept keys Claude Code does not implement. It also parses `codex-config.toml` and `herdr-config.toml`, and checks that the two Playwright MCP pins match. Pull requests additionally build `linux/amd64`, which runs the Dockerfile smoke test. Manual CI runs build both `linux/amd64` and `linux/arm64` on native Ubuntu 26.04 runners without publishing an image:
+`ci.yml` runs on every pull request and on pushes to `main`, and supports manual dispatch. It validates `claude-settings.json` against the [published settings schema](https://json.schemastore.org/claude-code-settings.json) and additionally compares key sets, because the schema allows additional properties and would otherwise accept keys Claude Code does not implement. It checks `agy-settings.json` the same way against the [Antigravity CLI settings schema](https://antigravity.google/schemas/v1/settings.json). It also parses `codex-config.toml` and `herdr-config.toml`, and checks that the two Playwright MCP pins match. Pull requests additionally build `linux/amd64`, which runs the Dockerfile smoke test. Manual CI runs build both `linux/amd64` and `linux/arm64` on native Ubuntu 26.04 runners without publishing an image:
 
 ```bash
 gh workflow run ci.yml

@@ -21,7 +21,7 @@ ENV TZ=${TZ} \
     PATH=/usr/local/go/bin:${HOME}/go/bin:${HOME}/.cargo/bin:${HOME}/.local/bin:${PATH}
 
 LABEL org.opencontainers.image.source="https://github.com/kim-tae-kyung/code-devcontainer"
-LABEL org.opencontainers.image.description="Development container with Claude Code and Codex CLI"
+LABEL org.opencontainers.image.description="Development container with Claude Code, Codex CLI and Antigravity CLI"
 
 # Switch to non-root user early
 USER node
@@ -122,6 +122,8 @@ COPY --chown=node:node claude-settings.json   ${HOME}/.claude/settings.json
 COPY --chown=node:node codex-config.toml      ${HOME}/.codex/config.toml
 COPY --chown=node:node operating-principles.md ${HOME}/.claude/CLAUDE.md
 COPY --chown=node:node operating-principles.md ${HOME}/.codex/AGENTS.md
+COPY --chown=node:node operating-principles.md ${HOME}/.gemini/AGENTS.md
+COPY --chown=node:node agy-settings.json      ${HOME}/.gemini/antigravity-cli/settings.json
 COPY --chown=node:node herdr-config.toml      ${HOME}/.config/herdr/config.toml
 COPY --chown=node:node bash_aliases           ${HOME}/.bash_aliases
 COPY --chown=node:node nvim/                  ${HOME}/.config/nvim/
@@ -162,6 +164,16 @@ RUN curl -fsSL https://claude.ai/install.sh | bash
 # Install Codex CLI
 RUN npm install -g @openai/codex && npm cache clean --force
 
+# Install the Antigravity CLI (agy). The installer verifies the release
+# manifest's SHA-512 and places the binary in ~/.local/bin, already on PATH.
+# agy creates its global config directory on first start; Herdr's integration
+# below needs it at build time.
+# https://antigravity.google/docs/install?tab=cli
+RUN curl -fsSL https://antigravity.google/cli/install.sh | bash && \
+  test -x ${HOME}/.local/bin/agy && \
+  install -d ${HOME}/.gemini/config && \
+  rm -rf ${HOME}/.cache/antigravity
+
 # Install code intelligence plugins.
 # https://code.claude.com/docs/en/discover-plugins
 RUN claude plugin marketplace add anthropics/claude-plugins-official && \
@@ -190,10 +202,11 @@ RUN sudo install -d -o node -g node /opt/herdr && \
   curl -fsSL https://herdr.dev/install.sh | HERDR_INSTALL_DIR=/opt/herdr sh && \
   test ! -e ${HOME}/.local/bin/herdr
 
-# Install Herdr's native session integrations after both agent configs have
+# Install Herdr's native session integrations after the agent configs have
 # reached their final build-time state.
 RUN herdr integration install claude && \
-  herdr integration install codex
+  herdr integration install codex && \
+  herdr integration install antigravity-cli
 
 # Track the official skill independently of the installed Herdr release. Remote
 # ADD checks source changes even when preceding install layers are cached.
@@ -202,9 +215,11 @@ ADD --chown=node:node https://raw.githubusercontent.com/herdrdev/herdr/master/sk
 RUN test -s /tmp/herdr-SKILL.md && \
   test "$(head -n 1 /tmp/herdr-SKILL.md)" = '---' && \
   grep -q '^name: herdr$' /tmp/herdr-SKILL.md && \
-  install -d ${HOME}/.claude/skills/herdr ${HOME}/.agents/skills/herdr && \
+  install -d ${HOME}/.claude/skills/herdr ${HOME}/.agents/skills/herdr \
+    ${HOME}/.gemini/config/skills/herdr && \
   install -m 0644 /tmp/herdr-SKILL.md ${HOME}/.claude/skills/herdr/SKILL.md && \
   install -m 0644 /tmp/herdr-SKILL.md ${HOME}/.agents/skills/herdr/SKILL.md && \
+  install -m 0644 /tmp/herdr-SKILL.md ${HOME}/.gemini/config/skills/herdr/SKILL.md && \
   sha256sum /tmp/herdr-SKILL.md && \
   rm /tmp/herdr-SKILL.md
 
@@ -226,6 +241,11 @@ RUN test "$(printenv SHELL)" = /bin/bash && \
   herdr --version && herdr --help >/dev/null && herdr config check && \
   herdr integration status | grep '^claude: current ' >/dev/null && \
   herdr integration status | grep '^codex: current ' >/dev/null && \
+  herdr integration status | grep '^antigravity-cli: current ' >/dev/null && \
+  AGY_CLI_DISABLE_AUTO_UPDATE=true agy --version && \
+  jq -e '.toolPermission == "always-proceed" and .agentMode == "accept-edits"' \
+    ${HOME}/.gemini/antigravity-cli/settings.json >/dev/null && \
+  cmp ${HOME}/.gemini/AGENTS.md ${HOME}/.codex/AGENTS.md && \
   jq -e '.hooks.SessionStart' ${HOME}/.claude/settings.json >/dev/null && \
   AUTO_MODE="$(claude auto-mode config)" && \
   jq -e '.environment | any(startswith("**Trusted repo**"))' <<< "${AUTO_MODE}" >/dev/null && \
