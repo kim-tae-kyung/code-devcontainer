@@ -22,7 +22,8 @@ or older CLI releases.
   Neovim 0.12+ (default editor), networking utilities
 - Terminal: [Herdr](https://herdr.dev) with Claude Code, Codex and agy session
   integrations
-- Claude Code skills `codex` and `codex-imagegen` for delegating to Codex
+- Claude Code skills: `codex` and `codex-imagegen` delegate to Codex;
+  `revise-instructions` trims a repository's agent instructions
 
 ## Usage
 
