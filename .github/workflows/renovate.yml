@@ -3,9 +3,8 @@ name: Renovate
 on:
   workflow_dispatch:
   schedule:
-    # Three hours ahead of the image build, so automerged updates are on main
-    # by the time it starts.
-    - cron: "0 18 * * 0" # Every Monday 03:00 KST (18:00 UTC Sunday)
+    # Three hours before the release build.
+    - cron: "0 18 * * 0"
 
 permissions:
   contents: read

@@ -13,7 +13,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Track the Playwright MCP server. Both pins must move together: the Dockerfile derives the bundled Chromium from this version, and codex-config.toml must request the same one",
+      "description": "Update both Playwright MCP pins together",
       "managerFilePatterns": [
         "/(^|/)Dockerfile$/",
         "/(^|/)codex-config\\.toml$/"
@@ -44,7 +44,7 @@
       "automerge": false
     },
     {
-      "description": "Take @playwright/mcp immediately. The image derives its Chromium from this pin and the build launches the browser, so holding the pin back only prolongs a mismatch with upstream",
+      "description": "Take Playwright MCP releases without the minimum release age",
       "matchDepNames": ["@playwright/mcp"],
       "minimumReleaseAge": null
     },

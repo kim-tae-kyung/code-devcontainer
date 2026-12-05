@@ -26,9 +26,8 @@ jobs:
       - name: Validate claude-settings.json values
         run: pipx run check-jsonschema --schemafile /tmp/schema.json claude-settings.json
 
-      # The schema sets additionalProperties: true, so the value check above
-      # accepts keys Claude Code does not implement. Compare key sets as well.
-      - name: Reject unknown claude-settings.json keys
+      # The schema allows additional properties.
+      - name: Reject unknown top-level claude-settings.json keys
         run: |
           jq -r '.properties | keys[]' /tmp/schema.json | sort > /tmp/known.txt
           jq -r 'keys[] | select(. != "$schema")' claude-settings.json | sort > /tmp/used.txt
@@ -46,8 +45,8 @@ jobs:
       - name: Validate agy-settings.json values
         run: pipx run check-jsonschema --schemafile /tmp/agy-schema.json agy-settings.json
 
-      # The CLI keeps keys it does not recognize, so the schema allows them.
-      - name: Reject unknown agy-settings.json keys
+      # The schema allows additional properties.
+      - name: Reject unknown top-level agy-settings.json keys
         run: |
           unknown=$(jq -r --slurpfile schema /tmp/agy-schema.json \
             'keys[] | select(. as $k | $schema[0].properties | has($k) | not)' agy-settings.json)
@@ -57,12 +56,10 @@ jobs:
             exit 1
           fi
 
-      # The image build validates these files with `codex --strict-config` and
-      # `herdr config check`; this is the syntax gate for pushes that skip it.
+      # Pushes skip the image build, which validates these files fully.
       - name: Check the TOML configs parse
         run: python3 -c 'import sys, tomllib; [tomllib.load(open(f, "rb")) for f in sys.argv[1:]]' codex-config.toml herdr-config.toml
 
-      # Codex's registration must name the version the image installs Chromium for.
       - name: Check the Playwright MCP pins match
         run: |
           pin=$(sed -n 's/^ARG PLAYWRIGHT_MCP_VERSION=//p' Dockerfile)
@@ -70,9 +67,8 @@ jobs:
           grep -F "\"@playwright/mcp@${pin}\"," codex-config.toml
 
   build:
-    # The image build runs the Dockerfile smoke test, so a green build is the
-    # gate Renovate automerge waits on. Single-arch keeps it under the timeout;
-    # manual runs and the release workflow build both architectures natively.
+    # Renovate automerge waits on this smoke-test build. Pull requests build
+    # amd64; manual runs build both architectures.
     if: github.event_name != 'push'
     # Keep the amd64 check name required by the main ruleset.
     name: ${{ matrix.arch == 'amd64' && 'build' || 'build-arm64' }}

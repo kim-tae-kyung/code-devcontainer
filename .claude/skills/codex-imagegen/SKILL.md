@@ -15,81 +15,60 @@ allowed-tools: Bash(codex *) Bash(mkdir *) Bash(python3 *)
 
 # Codex image generation
 
-Delegate the image to Codex; this session cannot call `image_gen` itself.
-Codex saves every generated image under `$CODEX_HOME/generated_images/`, and
-its `imagegen` skill copies the final file into the workspace when told a
-destination ([image generation](https://learn.chatgpt.com/docs/image-generation)).
-This skill supplies that destination and verifies the result. Codex prints its
-final message to stdout and progress to stderr
-([non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)).
+Codex's bundled [`imagegen` skill](https://learn.chatgpt.com/docs/image-generation)
+creates the image and copies it to the destination named in the prompt. This
+skill chooses the destination and verifies the result.
 
-Rules, using the [Codex CLI options](https://learn.chatgpt.com/docs/cli/reference):
+## Rules
 
-- Run one image in the foreground with `timeout: 1800000` (30 min). Start
-  several images as separate `run_in_background: true` calls with
-  `timeout: 7200000` in one message; that timeout applies only to unattended
-  sessions such as `-p`.
-  Run `codex exec` itself as the command: no `timeout`, `nohup`, or `&`
-  wrapper. A call that reaches its timeout keeps running in the background;
-  wait for its completion notification instead of polling or starting a
-  second copy, then verify.
-- Choose an absolute destination path ending in `.png` inside the current
-  project (default `<cwd>/assets/<slug>.png`). Never overwrite an existing
-  file unless the user asked; use a `-v2` suffix instead. Create the
-  directory with `mkdir -p` first, as a separate command.
-- Quote literal absolute paths and prompts as shell arguments. For prompts
-  containing apostrophes or several paragraphs, use a uniquely named temporary
-  file as stdin with `codex exec ... - < /tmp/prompt-file`.
-- End argument prompts with `< /dev/null`. With a non-TTY stdin, Codex waits
-  for EOF to append stdin to the prompt, and the Bash tool's stdin never
-  closes. Send stderr to a uniquely named log (`2> /tmp/codex-imagegen-<slug>.log`),
-  never to `/dev/null`, and read its tail when a call fails or prints nothing.
-- `-C` must be the directory that contains the destination. Do not pass
-  `-s`: use the image's configured full-access policy for trusted IaaS work.
-- The prompt must contain the literal text `$imagegen`. Protect it with single
-  quotes or a literal prompt file so the shell does not expand it.
-- Reference or edit-target images go through `-i <file>`. `-i` accepts
-  several files, so it must come first, right after `codex exec`, and be
-  followed by another flag; otherwise it swallows the prompt as a file path.
-  In the prompt, label each attached image's role (reference or edit target).
-- Describe the image the way the user did; add only what makes it concrete
-  (size or aspect ratio, exact text in quotes, style, what to avoid). Choose
-  ordinary visual details without asking. Ask only for missing factual content
-  that materially changes the deliverable; do not invent facts or statistics.
-- Always pass `--ephemeral` and `--skip-git-repo-check`.
+- Run `codex exec --ephemeral --skip-git-repo-check -C <destination dir>`
+  itself as the command, with no `-s` and no `timeout`, `nohup` or `&`. One
+  image: foreground, `timeout: 1800000`. Several: one
+  `run_in_background: true` call each, `timeout: 7200000`, in one message;
+  wait for the notifications.
+- End argument prompts with `< /dev/null`
+  ([codex#20919](https://github.com/openai/codex/issues/20919)); use
+  `- < /tmp/<file>` for prompts with apostrophes or several paragraphs. Send
+  stderr to a uniquely named log, never to `/dev/null`.
+- The prompt must contain the literal `$imagegen`; keep it in single quotes or
+  a prompt file.
+- Destination: an absolute `.png` path inside the project (default
+  `<cwd>/assets/<slug>.png`) that does not exist yet, unless the user asked to
+  overwrite. Create its directory with `mkdir -p` first.
+- Reference or edit-target images: put `-i <file>...` right after `exec` and
+  follow it with another option, or it takes the prompt as a file
+  ([codex#30106](https://github.com/openai/codex/issues/30106)). Name each
+  image's role in the prompt.
+- Describe the image as the user did; add only size, exact quoted text, style
+  and exclusions. Ask only for missing facts that change the result; never
+  invent data.
 
 ## Generate
 
 ```bash
 mkdir -p /abs/project/assets
-codex exec --ephemeral --skip-git-repo-check -C /abs/project/assets '$imagegen Create a 1536x1024 flat-style infographic titled "Onboarding in 3 steps" with three numbered boxes: "Sign up", "Verify email", "Create a project". White background, no other text. Copy the final PNG to /abs/project/assets/onboarding-infographic.png (create it, do not overwrite other files) and print that path as the last line.' < /dev/null 2> /tmp/codex-imagegen-onboarding.log
+codex exec --ephemeral --skip-git-repo-check -C /abs/project/assets '$imagegen Create a 1536x1024 flat infographic titled "Onboarding in 3 steps" with three numbered boxes: "Sign up", "Verify email", "Create a project". White background, no other text. Copy the final PNG to /abs/project/assets/onboarding.png and print that path as the last line.' < /dev/null 2> /tmp/codex-imagegen-onboarding.log
 ```
 
 ## Edit
 
 ```bash
-codex exec -i /abs/project/assets/hero.png --ephemeral --skip-git-repo-check -C /abs/project/assets '$imagegen The attached image is the edit target. Change only the background to a warm sunset gradient and keep the subject unchanged. Save the result as /abs/project/assets/hero-v2.png (do not overwrite other files) and print that path as the last line.' < /dev/null 2> /tmp/codex-imagegen-hero.log
+codex exec -i /abs/project/assets/hero.png --ephemeral --skip-git-repo-check -C /abs/project/assets '$imagegen The attached image is the edit target. Change only the background to a warm sunset gradient. Save the result as /abs/project/assets/hero-sunset.png and print that path as the last line.' < /dev/null 2> /tmp/codex-imagegen-hero.log
 ```
 
-## Verify and hand off
+## Verify
 
-1. Check the exit code and read Codex's message from stdout.
-2. Check the destination is a PNG and get its dimensions:
+1. Check the exit code and Codex's message.
+2. Check the PNG header, dimensions and size:
 
    ```bash
-   python3 -c 'import struct,sys; p=sys.argv[1]; b=open(p,"rb").read(24); assert b[:8]==b"\x89PNG\r\n\x1a\n", "not a PNG"; w,h=struct.unpack(">II",b[16:24]); print(f"{p}: {w}x{h}")' /abs/project/assets/onboarding-infographic.png
+   python3 -c 'import os,struct,sys; p=sys.argv[1]; b=open(p,"rb").read(24); assert b[:8]==b"\x89PNG\r\n\x1a\n", "not a PNG"; w,h=struct.unpack(">II",b[16:24]); print(f"{p}: {w}x{h}, {os.path.getsize(p)} bytes")' /abs/project/assets/onboarding.png
    ```
 
-3. Open the file with the Read tool and confirm it shows what was asked
-   (title text, elements, edit applied). If it misses the requested result,
-   make one corrective attempt within the original scope and verify again.
+3. Open the file with the Read tool and confirm it shows what was asked. If
+   not, make one corrective attempt within the original scope.
 
 If the destination is missing but Codex names the generated file, verify that
-specific file and copy it to the requested destination without overwriting an
-existing file. Otherwise report the failure; do not substitute an unrelated
-image. Diagnose a recoverable error and retry once, checking for completed
-output first. Authentication failures require the user's login.
-
-Report the final path, dimensions, and byte size. Do not call the image
-verified unless steps 2 and 3 passed. Do not upload it anywhere unless the
-user asks.
+file and copy it to the destination without overwriting. Otherwise report the
+failure. Report the path, dimensions and size; call the image verified only
+after steps 2 and 3. Do not upload it unless asked.

@@ -1,45 +1,24 @@
-# Full autonomy for trusted IaaS development, including cluster administration.
+# Full autonomy for trusted development, including cluster administration.
 # https://developers.openai.com/codex/agent-approvals-security
 approval_policy = "never"
 sandbox_mode = "danger-full-access"
 web_search = "live"
 
-# Default model and effort for ordinary work. GPT-6.1 Sol is OpenAI's
-# recommended model for complex coding and agentic workflows.
-# https://learn.chatgpt.com/docs/models
-# https://learn.chatgpt.com/docs/config-file/config-reference
-model = "gpt-6.1-sol"
 model_reasoning_effort = "high"
-
-# Planning is high-leverage work; Extra High suits difficult work with
-# multiple steps, sources, or tradeoffs. Max and Ultra are left for /model.
-# https://learn.chatgpt.com/docs/config-file/config-reference
-# https://learn.chatgpt.com/docs/models
 plan_mode_reasoning_effort = "xhigh"
 
-# Stateless sessions: no cross-task memory and no history.jsonl recording.
-# https://developers.openai.com/codex/config-reference
+# No cross-task memory and no history.jsonl.
 [features]
 memories = false
 
 [history]
 persistence = "none"
 
-# Explicit telemetry opt-out (unset falls back to the client default).
 [analytics]
 enabled = false
 
-# Inside a Herdr pane (TERM_PROGRAM=herdr) only BEL reaches the outer terminal;
-# Herdr's own toast carries the desktop notification. Main-screen output stays
-# in Herdr's host scrollback for `herdr agent read` and handoff.
-# Codex clears and rebuilds that scrollback whenever the pane is resized, as
-# when a different-sized client reattaches, and replays it on resume. For
-# terminals it cannot identify, Herdr included, it keeps only the newest 1,000
-# rendered rows; 0 keeps them all and leaves retention to Herdr's limit.
-# https://learn.chatgpt.com/docs/config-file/config-reference
-# https://herdr.dev/docs/agent-automation/
-# https://github.com/openai/codex/blob/main/codex-rs/core/config.schema.json
-# https://github.com/openai/codex/blob/main/codex-rs/tui/src/resize_reflow_cap.rs
+# Stay on the main screen and keep every row so Herdr's scrollback holds the
+# transcript; from a Herdr pane only BEL reaches the outer terminal.
 [tui]
 notifications = true
 notification_method = "bel"
@@ -47,13 +26,8 @@ notification_condition = "always"
 alternate_screen = "never"
 terminal_resize_reflow_max_rows = 0
 
-# Playwright is pinned to the version the image built Chromium for; keep it
-# equal to PLAYWRIGHT_MCP_VERSION in the Dockerfile.
-# startup_timeout_sec: headroom for cold `npx -y` installs in a fresh pod.
-# https://github.com/openai/codex/issues/11851
-# tool_timeout_sec: browser navigation/screenshots routinely exceed the 60s default.
-# --isolated: the persistent profile is one per workspace root and admits one
-# browser at a time; concurrent sessions in one checkout would collide.
+# Keep the version equal to PLAYWRIGHT_MCP_VERSION in the Dockerfile.
+# --isolated keeps each session's browser profile in memory.
 [mcp_servers.playwright]
 command = "npx"
 args = [

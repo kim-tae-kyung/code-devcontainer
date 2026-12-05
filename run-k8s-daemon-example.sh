@@ -1,19 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
-# Example: NODE_NAME=master0 NAMESPACE=kube-system ./run-k8s-daemon-example.sh
-# Environment variables: POD_NAME, IMAGE, NAMESPACE, SERVICE_ACCOUNT, NODE_NAME
+# Optional environment: POD_NAME, IMAGE, NAMESPACE, SERVICE_ACCOUNT, NODE_NAME
 
 POD_NAME="${POD_NAME:-devcontainer-$(date +%s)}"
 IMAGE="${IMAGE:-ghcr.io/kim-tae-kyung/code-devcontainer:latest}"
 
 echo "Creating pod $POD_NAME..."
 
-# Codex's read-only and workspace-write sandboxes run each command under
-# bwrap, which creates a user namespace and mounts a fresh /proc. A seccomp
-# default profile refuses the first and the container's masked /proc the
-# second; Kubernetes allows an unmasked /proc only in a Pod that has its own
-# user namespace, which needs Linux 6.3+ and containerd 2.0+ or CRI-O 1.25+.
+# Codex's bwrap sandbox creates a user namespace and mounts /proc: keep
+# hostUsers, seccomp and procMount together.
 # https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/
 # https://kubernetes.io/docs/tasks/configure-pod-container/security-context/#proc-access
 # The container entry repeats name, image and pull policy because the override
@@ -34,8 +30,7 @@ OVERRIDES=$(jq -n \
 
 namespace_flag="${NAMESPACE:+--namespace=$NAMESPACE}"
 
-# Always: the default tag is mutable `latest`, and a node-cached copy would
-# otherwise pin the pod to a stale weekly build. The image CMD keeps it alive.
+# Always: `latest` is a mutable tag.
 kubectl run "$POD_NAME" \
     --image="$IMAGE" \
     --image-pull-policy=Always \
@@ -43,8 +38,6 @@ kubectl run "$POD_NAME" \
     --overrides="$OVERRIDES"
 
 echo "Waiting for pod to be ready..."
-# A node's first pull of the image can exceed ten minutes; a timeout here
-# exits before any configuration is copied.
 kubectl wait --for=condition=Ready "pod/$POD_NAME" ${namespace_flag:+"$namespace_flag"} --timeout=30m
 
 if [ -d "${HOME}/.ssh" ]; then
@@ -90,8 +83,7 @@ if [ -f "$glab_config" ]; then
         else echo "glab has no token for $host: run glab auth login --hostname $host"; fi'
 fi
 
-# Herdr identifies the outer terminal from TERM_PROGRAM, which `kubectl exec`
-# does not forward, so pass the launcher's value when it is set.
+# kubectl exec does not forward TERM_PROGRAM, which Herdr uses for notifications.
 echo "Done!"
 printf 'Connect:'
 printf ' %q' kubectl exec -it "$POD_NAME" ${namespace_flag:+"$namespace_flag"} -- \

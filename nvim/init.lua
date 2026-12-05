@@ -24,8 +24,7 @@ vim.api.nvim_create_autocmd('FileType', {
 -- Optional built-in plugin: https://neovim.io/doc/user/plugins/#difftool
 vim.cmd.packadd('nvim.difftool')
 
--- Git's temporary comparison trees are for review, not project analysis.
--- The -d option is already set before init.lua runs.
+-- Diff sessions skip LSP; -d is already set when init.lua runs.
 if vim.o.diff then
   -- Keep wrapping when DiffTool recreates diff windows or switches files.
   -- https://neovim.io/doc/user/options/#'diffopt'
@@ -35,7 +34,7 @@ if vim.o.diff then
   return
 end
 
--- Reuse the language servers installed for Claude Code; no plugin manager.
+-- Native LSP client, no plugin manager.
 -- https://neovim.io/doc/user/lsp/#lsp-quickstart
 vim.lsp.config('gopls', {
   cmd = { 'gopls' },
@@ -45,7 +44,7 @@ vim.lsp.config('gopls', {
 
 vim.lsp.config('pyright', {
   cmd = { 'pyright-langserver', '--stdio' },
-  -- Avoid lost diagnostics during overlapping pull requests in Pyright 1.1.414.
+  -- Pyright 1.1.414's pull diagnostics can drop results when requests overlap.
   -- https://github.com/microsoft/pyright/blob/1.1.414/packages/pyright-internal/src/languageServerBase.ts
   init_options = { disablePullDiagnostics = true },
   filetypes = { 'python' },

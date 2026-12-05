@@ -1,5 +1,4 @@
-# Claude Code uses the image permission bypass policy. See README "Security model".
 alias claude='claude --dangerously-skip-permissions'
-# Run Codex's app server in-process so Herdr's SessionStart hook sees the pane
-# and Herdr can resume Codex panes after a restart. See README "Terminal integration".
+# Keep the app server in the pane so Herdr can resume Codex sessions:
+# https://github.com/herdrdev/herdr/issues/4649
 alias codex='codex --no-daemon'

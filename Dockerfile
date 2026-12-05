@@ -5,8 +5,7 @@ ARG TZ="Asia/Seoul"
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Base image does not declare HOME in ENV; set it explicitly so ${HOME} expands
-# in subsequent ENV/COPY/RUN instructions during build.
+# The base image does not set HOME in ENV, so ${HOME} would not expand below.
 ENV HOME=/home/node
 
 ENV TZ=${TZ} \
@@ -23,10 +22,8 @@ ENV TZ=${TZ} \
 LABEL org.opencontainers.image.source="https://github.com/kim-tae-kyung/code-devcontainer"
 LABEL org.opencontainers.image.description="Development container with Claude Code, Codex CLI and Antigravity CLI"
 
-# Switch to non-root user early
 USER node
 
-# Install system packages
 RUN sudo apt-get update && \
   sudo apt-get -y install --no-install-recommends \
     git gh jq ripgrep curl tini diffutils \
@@ -36,10 +33,8 @@ RUN sudo apt-get update && \
   sudo apt-get clean && \
   sudo rm -rf /var/lib/apt/lists/*
 
-# Install the latest stable Neovim, including its runtime, for the native arch.
-# Release asset digests: https://docs.github.com/en/rest/releases/assets
-# CI authenticates the API request to avoid the shared runner IP's rate limit.
-# https://docs.docker.com/build/ci/github-actions/secrets/
+# Latest stable Neovim, checked against the release asset digest. The optional
+# github_token secret raises the GitHub API rate limit.
 RUN --mount=type=secret,id=github_token,uid=1000 \
   case "${TARGETARCH}" in \
       amd64) NVIM_ARCH=x86_64 ;; \
@@ -65,7 +60,6 @@ RUN --mount=type=secret,id=github_token,uid=1000 \
   nvim --clean --headless -c 'lua if vim.fn.has("nvim-0.12") == 0 then vim.cmd.cquit() end' -c qa && \
   sudo git config --system core.editor nvim
 
-# Install Go
 RUN GO_VERSION_STR=$(curl -sSL "https://go.dev/VERSION?m=text" | head -n 1) && \
   GO_VERSION=${GO_VERSION_STR#go} && \
   echo "Installing Go version: ${GO_VERSION}" && \
@@ -74,17 +68,12 @@ RUN GO_VERSION_STR=$(curl -sSL "https://go.dev/VERSION?m=text" | head -n 1) && \
   sudo tar -C /usr/local -xzf /tmp/go.tar.gz && \
   rm /tmp/go.tar.gz
 
-# Install Rust with the LSP server, standard-library sources and formatter.
-# rustup detects the target architecture itself, so no TARGETARCH branching.
 RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | \
   sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable \
     -c rust-analyzer -c rust-src -c rustfmt
 
-# Install Chromium for headless browser testing via Playwright MCP. The browser
-# revision comes from the pinned server's own playwright core, so the pair cannot
-# drift apart on a rebuild. Renovate raises the pin; the browser follows.
-# The server runs the full Chromium build in headless mode (the `chromium`
-# channel), so the separate headless shell is not installed.
+# Chromium for the pinned Playwright MCP server's own Playwright. The server runs
+# the full build headless, so the headless shell is skipped.
 # https://playwright.dev/docs/browsers#chromium-new-headless-mode
 ARG PLAYWRIGHT_MCP_VERSION=0.0.86
 RUN set -e; \
@@ -100,24 +89,20 @@ RUN set -e; \
   sudo apt-get clean; \
   sudo rm -rf /var/lib/apt/lists/*
 
-# Ensure Go/Rust PATH persists in login shells (which reset PATH via /etc/profile)
+# Login shells reset PATH through /etc/profile.
 RUN echo "export PATH=\"/usr/local/go/bin:${HOME}/go/bin:${HOME}/.cargo/bin:${HOME}/.local/bin:\$PATH\"" | sudo tee /etc/profile.d/golang.sh
 
-# Create workspace
 RUN sudo install -d -o node -g node /workspace
 
-# Install LSPs and formatters. Each step drops the download and build caches
-# it leaves behind; only the installed tools stay in the layer.
 RUN go install golang.org/x/tools/gopls@latest && \
   go install github.com/mikefarah/yq/v4@latest && \
   go clean -cache -modcache
-# This server requires the JavaScript tsserver from TypeScript 6, not TS 7.
+# typescript-language-server needs the JavaScript tsserver of TypeScript 6.
 # https://github.com/typescript-language-server/typescript-language-server#installing
 RUN npm install -g pyright typescript@6 typescript-language-server && \
   npm cache clean --force
 RUN pip3 install --user --break-system-packages black isort
 
-# Copy configuration files
 COPY --chown=node:node claude-settings.json   ${HOME}/.claude/settings.json
 COPY --chown=node:node codex-config.toml      ${HOME}/.codex/config.toml
 COPY --chown=node:node operating-principles.md ${HOME}/.claude/CLAUDE.md
@@ -130,11 +115,8 @@ COPY --chown=node:node nvim/                  ${HOME}/.config/nvim/
 COPY --chmod=0755 scripts/git-ndiff           /usr/local/bin/git-ndiff
 COPY --chmod=0755 scripts/herdr               /usr/local/bin/herdr
 
-# Ship the Claude Code skills to its user-level discovery directory.
 COPY --chown=node:node .claude/skills/ ${HOME}/.claude/skills/
 
-# Install the latest stable kubectl for the target architecture and verify it.
-# https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/
 RUN KUBECTL_VERSION="$(curl -fsSL https://dl.k8s.io/release/stable.txt)" && \
   curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" -o /tmp/kubectl && \
   curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl.sha256" -o /tmp/kubectl.sha256 && \
@@ -142,8 +124,6 @@ RUN KUBECTL_VERSION="$(curl -fsSL https://dl.k8s.io/release/stable.txt)" && \
   sudo install -m 0755 /tmp/kubectl /usr/local/bin/kubectl && \
   rm /tmp/kubectl /tmp/kubectl.sha256
 
-# Install the latest stable GitLab CLI for the target architecture and verify it.
-# https://gitlab.com/gitlab-org/cli/-/releases
 RUN GLAB_RELEASE="$(curl -fsSL https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/releases/permalink/latest)" && \
   GLAB_VERSION="$(jq -er '.tag_name | ltrimstr("v")' <<< "${GLAB_RELEASE}")" && \
   GLAB_ARCHIVE="glab_${GLAB_VERSION}_linux_${TARGETARCH}.tar.gz" && \
@@ -158,59 +138,42 @@ RUN GLAB_RELEASE="$(curl -fsSL https://gitlab.com/api/v4/projects/gitlab-org%2Fc
   sudo install -m 0755 /tmp/glab/bin/glab /usr/local/bin/glab && \
   rm -rf /tmp/glab
 
-# Install Claude Code
 RUN curl -fsSL https://claude.ai/install.sh | bash
 
-# Install Codex CLI
 RUN npm install -g @openai/codex && npm cache clean --force
 
-# Install the Antigravity CLI (agy). The installer verifies the release
-# manifest's SHA-512 and places the binary in ~/.local/bin, already on PATH.
-# agy creates its global config directory on first start; Herdr's integration
-# below needs it at build time.
-# https://antigravity.google/docs/install?tab=cli
+# Herdr's agy integration needs the config directory agy creates on first start.
 RUN curl -fsSL https://antigravity.google/cli/install.sh | bash && \
   test -x ${HOME}/.local/bin/agy && \
   install -d ${HOME}/.gemini/config && \
   rm -rf ${HOME}/.cache/antigravity
 
-# Install code intelligence plugins.
-# https://code.claude.com/docs/en/discover-plugins
 RUN claude plugin marketplace add anthropics/claude-plugins-official && \
   claude plugin install gopls-lsp@claude-plugins-official && \
   claude plugin install pyright-lsp@claude-plugins-official && \
   claude plugin install typescript-lsp@claude-plugins-official && \
   claude plugin install rust-analyzer-lsp@claude-plugins-official
 
-# Both agents use the same server and the Chromium installed for that pin.
-# User scope makes the registration available in every project.
-# https://code.claude.com/docs/en/mcp#user-scope
 RUN claude mcp add --transport stdio --scope user playwright -- \
   npx -y "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" \
   --headless --browser=chromium --no-sandbox --isolated
 
-# Disable the empty-prompt left-arrow gesture that opens the agents view and
-# hands a working session to a background copy. Herdr owns backgrounding here.
-# This is a global-config key in ~/.claude.json, not a settings.json key.
+# Herdr owns backgrounding. This key lives in ~/.claude.json, not settings.json.
 RUN jq '. + {leftArrowOpensAgents: false}' ${HOME}/.claude.json > /tmp/claude.json && \
   mv /tmp/claude.json ${HOME}/.claude.json
 
-# Install the latest stable Herdr release. Its installer selects the native
-# Linux asset and verifies the release-published SHA-256 checksum. The binary
-# goes to /opt/herdr; /usr/local/bin/herdr waits for a terminal size, then runs it.
+# scripts/herdr, installed as /usr/local/bin/herdr, runs the binary in /opt/herdr.
 RUN sudo install -d -o node -g node /opt/herdr && \
   curl -fsSL https://herdr.dev/install.sh | HERDR_INSTALL_DIR=/opt/herdr sh && \
   test ! -e ${HOME}/.local/bin/herdr
 
-# Install Herdr's native session integrations after the agent configs have
-# reached their final build-time state.
+# Install the integrations after the agent configuration is final.
 RUN herdr integration install claude && \
   herdr integration install codex && \
   herdr integration install antigravity-cli
 
-# Track the official skill independently of the installed Herdr release. Remote
-# ADD checks source changes even when preceding install layers are cached.
-# https://herdr.dev/docs/agent-skill/
+# Track the upstream skill independently of the binary; a remote ADD
+# invalidates the cache when the file changes.
 ADD --chown=node:node https://raw.githubusercontent.com/herdrdev/herdr/master/skills/herdr/SKILL.md /tmp/herdr-SKILL.md
 RUN test -s /tmp/herdr-SKILL.md && \
   test "$(head -n 1 /tmp/herdr-SKILL.md)" = '---' && \
@@ -223,17 +186,16 @@ RUN test -s /tmp/herdr-SKILL.md && \
   sha256sum /tmp/herdr-SKILL.md && \
   rm /tmp/herdr-SKILL.md
 
-# Install the pinned browser server into the npx cache. npx still reads the
-# package metadata on every start, so drop the downloaded tarballs, let a second
-# run cache the metadata alone, and prove the server starts without the registry.
+# Cache the pinned server so npx resolves it offline. npx reads registry metadata
+# even for a cached exact version (https://github.com/npm/cli/issues/10324), so a
+# second run caches the metadata after the tarballs are dropped.
 RUN npx -y "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" --version && \
   npm cache clean --force && \
   npx -y "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" --version && \
   npx --offline -y "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" --version
 
-# Smoke test: the installed tools run, the CLI interfaces the skills and
-# integrations rely on exist, the baked auto mode entries extend the built-in
-# classifier rules, and no credentials are baked in.
+# Smoke test: installed tools, the CLI interfaces the skills and integrations
+# use, auto mode entries on top of the built-in rules, and no logins.
 RUN test "$(printenv SHELL)" = /bin/bash && \
   claude --version && codex --version && codex --strict-config app-server </dev/null >/dev/null && \
   codex exec --help >/dev/null && codex exec review --help >/dev/null && \
@@ -268,7 +230,6 @@ RUN test "$(printenv SHELL)" = /bin/bash && \
   black --version && isort --version && \
   typescript-language-server --version && pyright --version
 
-# Exercise the shipped editor configuration and real LSP/directory-diff flows.
 COPY --chown=node:node scripts/check_neovim.py /tmp/check_neovim.py
 RUN test "${EDITOR}" = nvim && test "${VISUAL}" = nvim && \
   test "$(git var GIT_EDITOR)" = nvim && \
@@ -276,15 +237,13 @@ RUN test "${EDITOR}" = nvim && test "${VISUAL}" = nvim && \
   test -f "$(rustc --print sysroot)/lib/rustlib/src/rust/library/std/src/lib.rs" && \
   python3 /tmp/check_neovim.py && rm /tmp/check_neovim.py
 
-# `kubectl exec -- herdr` must wait for the size kubectl applies after starting it.
 COPY --chown=node:node scripts/check_herdr_launch.py /tmp/check_herdr_launch.py
 RUN python3 /tmp/check_herdr_launch.py && rm /tmp/check_herdr_launch.py
 
 WORKDIR /workspace
 
-# PID 1 must reap zombies; -s keeps reaping as subreaper when pause is PID 1 (shareProcessNamespace)
+# -s: reap as a subreaper when the Pod shares its PID namespace.
 ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
 
-# ENTRYPOINT clears the base image CMD, so supply the long-lived default the pod
-# expects. Override it for interactive runs: `docker run -it <image> /bin/bash`.
+# ENTRYPOINT clears the base image CMD; keep the Pod running by default.
 CMD ["sleep", "infinity"]

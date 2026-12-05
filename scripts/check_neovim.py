@@ -246,7 +246,7 @@ def main():
     nvim = shutil.which("nvim")
     assert nvim, "Neovim is not on PATH"
     with tempfile.TemporaryDirectory(prefix="neovim-smoke-") as directory:
-        # macOS temp paths may use /var or /tmp symlinks; Neovim resolves them.
+        # Neovim reports resolved paths; the temp directory may be a symlink.
         root = Path(directory).resolve()
         driver = write(root, "driver.lua", LUA_DRIVER)
         env = os.environ | {"NVIM_SMOKE_DRIVER": str(driver), "CARGO_NET_OFFLINE": "true"}

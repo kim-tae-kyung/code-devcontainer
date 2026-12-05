@@ -3,11 +3,10 @@ name: Build and Push Container Image
 on:
   workflow_dispatch:
   schedule:
-    - cron: "0 21 * * 0" # Every Monday 06:00 KST (21:00 UTC Sunday)
+    - cron: "0 21 * * 0" # Sundays 21:00 UTC
 
-# Serialised because the merge job prunes the package back to :latest, and doing
-# that while another run is still pushing digests can remove in-flight children.
-# Queue overlapping runs instead of cancelling them.
+# The merge job prunes the package to :latest; queue runs so it cannot remove
+# another run's digests.
 concurrency:
   group: ghcr-package
   cancel-in-progress: false
@@ -17,11 +16,8 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  # One native runner per architecture. arm64 cannot be built under QEMU: the
-  # Dockerfile launches Chromium to prove the Playwright pin resolves, and the
-  # headless shell's GPU process fails to start in emulation
-  # (`GPU process launch failed: error_code=1002`) even with software rendering.
-  # Each job pushes an untagged digest; the merge job joins them into :latest.
+  # One native runner per architecture: the build launches Chromium, which does
+  # not start under QEMU. The merge job joins the digests into :latest.
   build:
     strategy:
       fail-fast: false
@@ -71,8 +67,7 @@ jobs:
           secrets: |
             github_token=${{ secrets.GITHUB_TOKEN }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Refresh unpinned tools on every release, including scheduled rebuilds.
-          # https://docs.docker.com/build/cache/invalidation/#run-instructions
+          # Refresh unpinned tools.
           no-cache: true
           pull: true
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }},push-by-digest=true,name-canonical=true,push=true

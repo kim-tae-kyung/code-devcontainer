@@ -1,8 +1,6 @@
 #!/bin/bash
-# kubectl exec starts its command before the container runtime applies the
-# client's terminal size, and Herdr exits on a zero-sized terminal at startup
-# (https://github.com/herdrdev/herdr/issues/3777). Wait for the size, then run
-# the installed binary with the original arguments.
+# Wait for the terminal size kubectl exec applies after starting the command;
+# Herdr rejects a zero-sized terminal (https://github.com/herdrdev/herdr/issues/3777).
 set -euo pipefail
 
 for _ in {1..250}; do
