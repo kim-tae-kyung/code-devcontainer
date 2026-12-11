@@ -3,9 +3,9 @@ name: codex-imagegen
 description: >-
   Generate or edit raster images (infographics, diagrams, illustrations,
   mockups, hero images, icons as PNG) through the Codex CLI's bundled
-  `imagegen` skill (built-in `image_gen` tool, gpt-image-2, ChatGPT login,
-  no OPENAI_API_KEY). Use when the user asks for an image, picture,
-  infographic, illustration, or image edit, or names imagegen.
+  `imagegen` skill (built-in `image_gen` tool, ChatGPT login, no
+  OPENAI_API_KEY). Use when the user asks for an image, picture, infographic,
+  illustration, or image edit, or names imagegen.
 when_to_use: >-
   "make an infographic", "imagegen으로 인포그래픽 만들어줘", "generate a hero
   image", "edit this png", "이미지 만들어줘", "draw a diagram as an image".

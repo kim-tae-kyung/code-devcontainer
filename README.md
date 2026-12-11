@@ -238,8 +238,8 @@ Playwright MCP at user scope, installs Herdr's agent integrations and skill,
 and turns off Claude Code's left-arrow agents view so Herdr owns
 backgrounding. The working directory is `/workspace`.
 
-Both CLIs use their default model; pick another with `/model`. Codex uses
-`high` reasoning effort and `xhigh` in plan mode. Codex memories and
+The image sets no model: each CLI uses the one chosen with `/model`. Codex
+uses `high` reasoning effort and `xhigh` in plan mode. Codex memories and
 `history.jsonl` are off; Claude Code auto memory is off and its transcripts
 are kept three days.
 

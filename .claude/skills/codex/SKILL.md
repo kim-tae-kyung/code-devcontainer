@@ -24,8 +24,7 @@ progress to stderr ([CLI options](https://learn.chatgpt.com/docs/cli/reference))
 
 ## Call rules
 
-- Pass `--ephemeral` and `--skip-git-repo-check`. Add `-m <model>` only when
-  the user names a model.
+- Pass `--ephemeral` and `--skip-git-repo-check`.
 - Quote prompts and paths. For apostrophes or long prompts, write a uniquely
   named temporary file and pass `- < /tmp/<file>`.
 - End every other call with `< /dev/null`: with a non-TTY stdin, `codex exec`
