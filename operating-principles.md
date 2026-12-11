@@ -6,7 +6,7 @@
 - User instructions override skills. Keep edits in scope; report unrelated issues separately.
 - Run required checks and tests relevant to the change. Rerun only when a change or new evidence could alter the result.
 - Prefer what upstream and dependencies provide. Keep custom code small, without speculative options, layers or abstractions.
-- Keep code, comments and docs compact, concise and generic: unambiguous, and tied to no environment unless the artifact defines it. Comment only what the code cannot say.
-- Describe current behavior; cite official sources for external claims. Record a known issue as a link to its upstream report, not an explanation.
-- Before finishing, remove interim notes, troubleshooting history and debugging leftovers.
+- Keep code, comments and docs concise (unambiguous), compact (each point once, in few words) and generic (valid in most environments, not only the current one, unless the artifact defines its environment). Comment only what the code cannot say.
+- Record only current behavior, TODOs and known issues, not change or troubleshooting history. Write a known issue as one short line with its upstream report link. Cite official sources for external claims.
+- Run the `tidy` skill on the task's changes after each verified change and before committing or finishing.
 - Reply plainly, without hype. End with results, validation and blockers.

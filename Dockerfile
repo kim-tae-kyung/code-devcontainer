@@ -118,6 +118,9 @@ COPY --chmod=0755 scripts/git-ndiff           /usr/local/bin/git-ndiff
 COPY --chmod=0755 scripts/herdr               /usr/local/bin/herdr
 
 COPY --chown=node:node .claude/skills/ ${HOME}/.claude/skills/
+COPY --chown=node:node .agents/skills/ ${HOME}/.claude/skills/
+COPY --chown=node:node .agents/skills/ ${HOME}/.agents/skills/
+COPY --chown=node:node .agents/skills/ ${HOME}/.gemini/config/skills/
 
 RUN KUBECTL_VERSION="$(curl -fsSL https://dl.k8s.io/release/stable.txt)" && \
   curl -fsSL "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${TARGETARCH}/kubectl" -o /tmp/kubectl && \

@@ -22,8 +22,10 @@ or older CLI releases.
   Neovim 0.13+ (default editor), networking utilities
 - Terminal: [Herdr](https://herdr.dev) with Claude Code, Codex and agy session
   integrations
-- Claude Code skills: `codex` and `codex-imagegen` delegate to Codex;
-  `revise-instructions` trims a repository's agent instructions
+- Claude Code skills: `codex` and `codex-imagegen` delegate to Codex
+- Skills for all three agents: `tidy` keeps a task's changes and a
+  repository's agent instructions concise, compact and generic; the
+  operating principles run it during each task
 
 ## Usage
 
@@ -232,6 +234,7 @@ boundary; with bypass available, Claude Code does not enforce plan mode
 | `bash_aliases` | `~/.bash_aliases` |
 | `nvim/init.lua` | `~/.config/nvim/init.lua` |
 | `.claude/skills/` | `~/.claude/skills/` |
+| `.agents/skills/` | `~/.claude/skills/`, `~/.agents/skills/`, `~/.gemini/config/skills/` |
 | `scripts/git-ndiff` | `/usr/local/bin/git-ndiff` |
 | `scripts/herdr` | `/usr/local/bin/herdr`, which runs `/opt/herdr/herdr` |
 
