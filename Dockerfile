@@ -217,6 +217,7 @@ RUN test "$(printenv SHELL)" = /bin/bash && \
   jq -e '.allow | any(startswith("Local Operations:")) and any(startswith("Pod-Local Operations:"))' <<< "${AUTO_MODE}" >/dev/null && \
   jq -e '.hard_deny | length > 0' <<< "${AUTO_MODE}" >/dev/null && \
   test "$(bash -ic 'alias claude' 2>/dev/null)" = "alias claude='claude --dangerously-skip-permissions'" && \
+  test "$(bash -ic 'alias agy' 2>/dev/null)" = "alias agy='agy --dangerously-skip-permissions'" && \
   test "$(bash -ic 'alias codex' 2>/dev/null)" = "alias codex='codex --no-daemon'" && \
   ! codex login status >/dev/null 2>&1 && \
   ! claude auth status >/dev/null 2>&1 && \

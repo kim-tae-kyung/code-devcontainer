@@ -209,7 +209,9 @@ operator-provided access. It does not isolate the network.
   **Auto mode** and check it with `claude auto-mode config`.
 - agy: `toolPermission = "always-proceed"`, `agentMode = "accept-edits"`,
   `allowNonWorkspaceAccess = true`
-  ([settings](https://antigravity.google/docs/settings?tab=cli)).
+  ([settings](https://antigravity.google/docs/settings?tab=cli)); the `agy`
+  alias adds `--dangerously-skip-permissions`
+  ([CLI reference](https://antigravity.google/docs/cli/reference)).
 - Playwright MCP runs Chromium with `--no-sandbox`; Claude Code allows
   `mcp__playwright` tools by rule.
 
