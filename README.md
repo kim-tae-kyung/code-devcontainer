@@ -19,7 +19,7 @@ or older CLI releases.
   (TypeScript 6), `rust-analyzer`, used by Neovim and Claude Code's
   code-intelligence plugins; formatters `black`, `isort`, `rustfmt`
 - Tools: `git`, `gh`, `glab`, `kubectl`, `jq`, `yq`, `ripgrep`, `tree`,
-  Neovim 0.12+ (default editor), networking utilities
+  Neovim 0.13+ (default editor), networking utilities
 - Terminal: [Herdr](https://herdr.dev) with Claude Code, Codex and agy session
   integrations
 - Claude Code skills: `codex` and `codex-imagegen` delegate to Codex;

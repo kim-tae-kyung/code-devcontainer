@@ -24,7 +24,7 @@ local function check_lsp()
   local definition
   assert(vim.wait(60000, function()
     local reply = client:request_sync('textDocument/definition', {
-      textDocument = { uri = vim.uri_from_bufnr(buf) },
+      textDocument = { uri = vim.uri.from_buf(buf) },
       position = { line = spec.line, character = spec.character },
     }, 2000, buf)
     definition = reply and not reply.err and reply.result
@@ -33,7 +33,7 @@ local function check_lsp()
 
   assert(vim.wait(60000, function()
     local reply = client:request_sync('textDocument/completion', {
-      textDocument = { uri = vim.uri_from_bufnr(buf) },
+      textDocument = { uri = vim.uri.from_buf(buf) },
       position = { line = spec.line, character = spec.character + 3 },
       context = { triggerKind = 1 },
     }, 2000, buf)

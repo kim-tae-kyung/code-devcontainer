@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/typescript-node:26@sha256:56fa16455e6339820009b816a0ae9d63c76b3e75cbd3c50f0830e8196692baa2
+FROM mcr.microsoft.com/devcontainers/typescript-node:26@sha256:fa6520fb01b8971e78312715c39672e7299f6abdb040e4b444b42ea0b7cd44d9
 
 ARG TARGETARCH
 ARG TZ="Asia/Seoul"
@@ -57,7 +57,7 @@ RUN --mount=type=secret,id=github_token,uid=1000 \
   sudo ln -s /opt/nvim/bin/nvim /usr/local/bin/nvim && \
   rm /tmp/nvim.tar.gz && \
   nvim --version && \
-  nvim --clean --headless -c 'lua if vim.fn.has("nvim-0.12") == 0 then vim.cmd.cquit() end' -c qa && \
+  nvim --clean --headless -c 'lua if vim.fn.has("nvim-0.13") == 0 then vim.cmd.cquit() end' -c qa && \
   sudo git config --system core.editor nvim
 
 RUN GO_VERSION_STR=$(curl -sSL "https://go.dev/VERSION?m=text" | head -n 1) && \
@@ -75,7 +75,7 @@ RUN curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | \
 # Chromium for the pinned Playwright MCP server's own Playwright. The server runs
 # the full build headless, so the headless shell is skipped.
 # https://playwright.dev/docs/browsers#chromium-new-headless-mode
-ARG PLAYWRIGHT_MCP_VERSION=0.0.86
+ARG PLAYWRIGHT_MCP_VERSION=0.0.87
 RUN set -e; \
   PLAYWRIGHT_CORE="$(npm view "@playwright/mcp@${PLAYWRIGHT_MCP_VERSION}" dependencies.playwright)"; \
   if ! echo "${PLAYWRIGHT_CORE}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then \
@@ -97,8 +97,10 @@ RUN sudo install -d -o node -g node /workspace
 RUN go install golang.org/x/tools/gopls@latest && \
   go install github.com/mikefarah/yq/v4@latest && \
   go clean -cache -modcache
-# typescript-language-server needs the JavaScript tsserver of TypeScript 6.
+# typescript-language-server, which Claude Code's typescript-lsp plugin runs,
+# needs the JavaScript tsserver of TypeScript 6.
 # https://github.com/typescript-language-server/typescript-language-server#installing
+# https://github.com/anthropics/claude-plugins-official/issues/4492
 RUN npm install -g pyright typescript@6 typescript-language-server && \
   npm cache clean --force
 RUN pip3 install --user --break-system-packages black isort
