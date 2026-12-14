@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the image's real Neovim LSP clients and git-ndiff integration."""
+"""Exercise the installed Neovim LSP clients and git-ndiff integration."""
 
 import json
 import os

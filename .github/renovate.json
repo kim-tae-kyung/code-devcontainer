@@ -15,7 +15,7 @@
       "customType": "regex",
       "description": "Update both Playwright MCP pins together",
       "managerFilePatterns": [
-        "/(^|/)Dockerfile$/",
+        "/(^|/)install\\.sh$/",
         "/(^|/)codex-config\\.toml$/"
       ],
       "matchStrings": [
@@ -47,6 +47,12 @@
       "description": "Take Playwright MCP releases without the minimum release age",
       "matchDepNames": ["@playwright/mcp"],
       "minimumReleaseAge": null
+    },
+    {
+      "description": "Keep the runtime image on Ubuntu 26.04; update its digest",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/(^|/)ubuntu$/"],
+      "allowedVersions": "/^26\\.04$/"
     },
     {
       "description": "Group all GitHub Actions updates into one PR",

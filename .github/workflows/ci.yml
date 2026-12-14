@@ -62,16 +62,13 @@ jobs:
 
       - name: Check the Playwright MCP pins match
         run: |
-          pin=$(sed -n 's/^ARG PLAYWRIGHT_MCP_VERSION=//p' Dockerfile)
+          pin=$(sed -n 's/^PLAYWRIGHT_MCP_VERSION=//p' install.sh)
           test -n "$pin"
           grep -F "\"@playwright/mcp@${pin}\"," codex-config.toml
 
-  build:
-    # Renovate automerge waits on this smoke-test build. Pull requests build
-    # amd64; manual runs build both architectures.
+  image:
+    # Pull requests build amd64; manual runs build both architectures.
     if: github.event_name != 'push'
-    # Keep the amd64 check name required by the main ruleset.
-    name: ${{ matrix.arch == 'amd64' && 'build' || 'build-arm64' }}
     strategy:
       fail-fast: false
       matrix:
@@ -93,7 +90,48 @@ jobs:
           context: .
           platforms: linux/${{ matrix.arch }}
           push: false
-          secrets: |
-            github_token=${{ secrets.GITHUB_TOKEN }}
           cache-from: type=gha,scope=build-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=build-${{ matrix.arch }}
+
+  install:
+    # Twice per distribution, so a rerun is tested too. Pull requests use amd64; manual runs add arm64.
+    if: github.event_name != 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [rockylinux/rockylinux:9, rockylinux/rockylinux:10, ubuntu:24.04, ubuntu:26.04]
+        runner: ${{ github.event_name == 'workflow_dispatch' && fromJSON('["ubuntu-26.04", "ubuntu-26.04-arm"]') || fromJSON('["ubuntu-26.04"]') }}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Create a user with sudo
+        run: |
+          if command -v dnf >/dev/null; then dnf install -y sudo; else apt-get update && apt-get install -y sudo; fi
+          useradd -m -s /bin/bash dev
+          echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Install twice
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sudo -u dev -H env GITHUB_TOKEN="$GITHUB_TOKEN" \
+            bash -c '"$1/install.sh" && "$1/install.sh"' _ "$GITHUB_WORKSPACE"
+
+  build:
+    # The main ruleset requires this check; Renovate automerge waits on it.
+    if: always() && github.event_name != 'push'
+    needs: [image, install]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require the image and install jobs
+        env:
+          RESULTS: ${{ needs.image.result }} ${{ needs.install.result }}
+        run: test "$RESULTS" = "success success"

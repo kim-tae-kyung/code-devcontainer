@@ -16,8 +16,8 @@ env:
   IMAGE_NAME: ${{ github.repository }}
 
 jobs:
-  # One native runner per architecture: the build launches Chromium, which does
-  # not start under QEMU. The merge job joins the digests into :latest.
+  # One native runner per architecture, without emulation. The merge job joins
+  # the digests into :latest.
   build:
     strategy:
       fail-fast: false
@@ -64,8 +64,6 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          secrets: |
-            github_token=${{ secrets.GITHUB_TOKEN }}
           labels: ${{ steps.meta.outputs.labels }}
           # Refresh unpinned tools.
           no-cache: true

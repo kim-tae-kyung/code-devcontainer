@@ -1,63 +1,63 @@
-# Coding Agent Development Container
+# Coding Agent Development Environment
 
-A container image for AI-assisted development with Claude Code, Codex and the
-Antigravity CLI (`agy`). Run it as a long-lived Kubernetes Pod or a local
-Docker/Podman container.
-
-Each build produces a new image. To update, replace the Pod; logins, sessions
-and other state end with it. Changes do not migrate or support existing Pods
-or older CLI releases.
+Sets up a Linux node for AI-assisted development with Claude Code, Codex and
+the Antigravity CLI (`agy`) in [Herdr](https://herdr.dev), and publishes a
+runtime image with the same toolchains for running project processes in
+containers on that node.
 
 ## Contents
 
-- Base: `mcr.microsoft.com/devcontainers/typescript-node:26`, digest-pinned
-- Languages: Node.js, Python 3, Go, Rust (stable, minimal profile)
-- Agents: Claude Code, Codex, Antigravity CLI
-- Browser: [Playwright MCP](https://github.com/microsoft/playwright-mcp) with
-  headless Chromium, registered for Claude Code and Codex
-- Language servers: `gopls`, `pyright`, `typescript-language-server`
-  (TypeScript 6), `rust-analyzer`, used by Neovim and Claude Code's
-  code-intelligence plugins; formatters `black`, `isort`, `rustfmt`
-- Tools: `git`, `gh`, `glab`, `kubectl`, `jq`, `yq`, `ripgrep`, `tree`,
-  Neovim 0.13+ (default editor), networking utilities
-- Terminal: [Herdr](https://herdr.dev) with Claude Code, Codex and agy session
-  integrations
-- Claude Code skills: `codex` and `codex-imagegen` delegate to Codex
-- Skills for all three agents: `tidy` keeps a task's changes and a
-  repository's agent instructions concise, compact and generic; the
-  operating principles run it during each task
+- `toolchains.sh`: Node.js 26 with Yarn Classic, Go, Rust (stable, minimal
+  profile), [uv](https://docs.astral.sh/uv/) with CPython 3.14, a C toolchain
+  and Git. The node installer and the runtime image both run it.
+- `install.sh`, on the node:
+  - Agents: Claude Code, Codex, Antigravity CLI, Herdr with their session
+    integrations
+  - Browser: [Playwright MCP](https://github.com/microsoft/playwright-mcp)
+    with headless Chromium, registered for Claude Code and Codex
+  - Language servers: `gopls`, `pyright`, `typescript-language-server`
+    (TypeScript 6), `rust-analyzer`, used by Neovim and Claude Code's
+    code-intelligence plugins; formatters `black`, `isort`, `rustfmt`
+  - Tools: Neovim 0.13+ (default editor), `gh`, `glab`, `jq`, `yq`,
+    `ripgrep`, `tree`, Podman, Skopeo, networking utilities
+  - Claude Code skills: `codex` and `codex-imagegen` delegate to Codex
+  - Skills for all three agents: `tidy` keeps a task's changes and a
+    repository's agent instructions concise, compact and generic; the
+    operating principles run it during each task
+- `Dockerfile`: the runtime image, `ghcr.io/kim-tae-kyung/code-devcontainer`.
 
-## Usage
+## Node
 
-### Kubernetes
+### Install
 
-Run the launcher from a machine with `kubectl`, `jq` and access to the
-cluster. It creates the Pod, waits until it is ready, copies your
-[credentials](#credentials) and prints the connection command:
-
-```bash
-# Optional: POD_NAME, IMAGE, NAMESPACE, NODE_NAME, SERVICE_ACCOUNT
-./run-k8s-daemon-example.sh
-kubectl exec -it devcontainer-<timestamp> -- herdr   # as printed
-```
-
-The Pod gets its own user namespace (`hostUsers: false`), an unmasked `/proc`
-and unconfined seccomp, which Codex's `bwrap` sandbox needs. The nodes need
-[user namespace support](https://kubernetes.io/docs/concepts/workloads/pods/user-namespaces/).
-`SERVICE_ACCOUNT` selects an existing ServiceAccount; cluster RBAC decides
-what it can do.
-
-### Local container
+Supported: Rocky Linux 9 and 10, Ubuntu 24.04 and 26.04, on x86_64 or
+aarch64. Run as the user who works on the node, with `sudo`:
 
 ```bash
-docker run -it --rm -v "$PWD:/workspace" ghcr.io/kim-tae-kyung/code-devcontainer:latest /bin/bash
+git clone https://github.com/kim-tae-kyung/code-devcontainer.git ~/code-devcontainer
+~/code-devcontainer/install.sh
 ```
 
-The auto mode entries in `claude-settings.json` describe the launcher's Pod,
-which mounts nothing. With a bind mount, their Pod-local file exception also
-covers the mounted host files.
+Keep the clone: the installed instructions, skills, Neovim and shell setup
+link into it. To update, `git pull` and run `install.sh` again; it updates
+every tool and applies the repository's configuration. `kubectl` and `helm`
+come from the cluster's own installer.
 
-### First connection
+### Connect
+
+From another machine, attach to the node's Herdr session:
+
+```bash
+ssh -t <node> "TERM_PROGRAM=$TERM_PROGRAM ~/.local/bin/herdr"
+```
+
+`herdr` starts or reattaches to the session; `TERM_PROGRAM` lets it send
+desktop notifications to your terminal. Detach with `Ctrl-b q` rather than
+closing the terminal; `herdr server stop` ends the session and its panes.
+Herdr resumes agent panes after a server restart
+([session state](https://herdr.dev/docs/session-state/)).
+
+### First login
 
 Sign in each agent from a Herdr pane and open the printed URLs locally:
 
@@ -71,67 +71,23 @@ On the first Codex start, open `/hooks` and trust Herdr's `SessionStart` hook
 ([hook trust](https://learn.chatgpt.com/docs/hooks#review-and-trust-hooks),
 [headless login](https://learn.chatgpt.com/docs/auth#login-on-headless-devices)).
 
-### Credentials
+Sign in to GitHub and make `gh` Git's HTTPS credential helper:
 
-The launcher copies these files into the Pod when they exist, readable only by
-`node`:
-
-| Launcher host | Pod |
-| --- | --- |
-| `~/.ssh/` | `/home/node/.ssh/` |
-| `~/.gitconfig` | `/home/node/.gitconfig` |
-| `hosts.yml` from `GH_CONFIG_DIR`, `$XDG_CONFIG_HOME/gh` or `~/.config/gh` | `/home/node/.config/gh/hosts.yml` |
-| `config.yml` from `GLAB_CONFIG_DIR` or `~/.config/glab-cli` | `/home/node/.config/glab-cli/config.yml` |
-
-A copied file carries a token only when the launcher host stores it in plain
-text rather than a keyring. When it does, the launcher makes `gh` and `glab`
-(for glab's default host) Git's HTTPS credential helpers. Otherwise sign in
-inside the Pod with `gh auth login` and `gh auth setup-git`, or
-`glab auth login`. Check with `gh auth status` and `glab auth status`. Prefer
-the copied `gh` token: each `gh auth login` issues a new one, and GitHub keeps
-at most ten per user, app and scope
-([token limit](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#creating-multiple-tokens-for-oauth-apps)).
+```bash
+gh auth login && gh auth setup-git
+```
 
 For a self-managed GitLab instance, sign in with a token that has `api` and
-`write_repository` scopes and make it the default host. Doing the same on the
-launcher host lets later Pods inherit it:
+`write_repository` scopes and make it the default host:
 
 ```bash
 HOST=gitlab.example.com
 glab auth login --hostname "$HOST" && glab config set -g host "$HOST"
 ```
 
-### Herdr
-
-`herdr` starts or reattaches to the session. Detach with `Ctrl-b q` rather
-than closing the terminal; `herdr server stop` ends the session and its panes.
-Herdr resumes agent panes after a server restart
-([session state](https://herdr.dev/docs/session-state/)).
-
-The launcher's printed command passes your `TERM_PROGRAM`, which Herdr needs
-for desktop notifications; add `env TERM_PROGRAM=<terminal>` before `herdr`
-when connecting by hand.
-
-The official [`herdr` skill](https://github.com/herdrdev/herdr/blob/master/skills/herdr/SKILL.md)
-from upstream `master` is installed for all three agents; the installed
-`herdr --help` is the authority for commands. To install it with the
-integrations on another machine:
-
-```bash
-skill=$(mktemp)
-if curl -fsSL https://raw.githubusercontent.com/herdrdev/herdr/master/skills/herdr/SKILL.md -o "$skill" &&
-  grep -q '^name: herdr$' "$skill"; then
-  for dir in ~/.claude/skills ~/.agents/skills ~/.gemini/config/skills; do
-    install -d "$dir/herdr" && install -m 0644 "$skill" "$dir/herdr/SKILL.md"
-  done
-  for agent in claude codex antigravity-cli; do herdr integration install "$agent"; done
-fi
-rm "$skill"
-```
-
 ### Neovim
 
-Neovim is the default editor (`EDITOR`, `VISUAL` and Git's system
+Neovim is the default editor (`EDITOR`, `VISUAL` and Git's global
 `core.editor`). It indents with four spaces, two for JavaScript and
 TypeScript, and tabs for Go; a project's
 [`.editorconfig`](https://neovim.io/doc/user/plugins/#editorconfig) takes
@@ -176,7 +132,7 @@ git config --global core.editor nvim
 
 Set `EDITOR=nvim` and `VISUAL=nvim`. On `PATH`, put `~/.cargo/bin`, Go's
 `bin` and `~/.local/bin` first, and Homebrew's `bin` ahead of `/usr/bin` for
-GNU diff. `python3 scripts/check_neovim.py` runs the image's LSP and diff
+GNU diff. `python3 scripts/check_neovim.py` runs the installer's LSP and diff
 checks.
 
 ### Browser automation
@@ -194,21 +150,38 @@ Both run [`codex exec`](https://learn.chatgpt.com/docs/non-interactive-mode)
 and need a Codex login (`codex login status`). Use `/codex` or plain language
 ("ask codex to review this plan").
 
+## Runtime image
+
+The image holds `toolchains.sh`'s toolchains on Ubuntu 26.04, without agents
+or configuration. Its user `ubuntu` (uid 1000) has passwordless `sudo`;
+global npm packages, uv tools and Python go under `/home/ubuntu/.local`.
+With rootless Podman, map your user onto it so files written to a bind mount
+belong to you:
+
+```bash
+podman run --rm -it --init --userns keep-id:uid=1000,gid=1000 \
+  -v "$PWD:$PWD" -w "$PWD" ghcr.io/kim-tae-kyung/code-devcontainer:latest bash
+```
+
+On an SELinux host in enforcing mode, add `--security-opt label=disable` or
+relabel the mount with `:z`
+([Podman volumes](https://docs.podman.io/en/latest/markdown/podman-run.1.html#volume-v-source-volume-host-dir-container-dir-options)).
+Create project environments inside it, for example
+`uv venv --python 3.14 --no-python-downloads` or `yarn install`.
+
 ## Security model
 
-The image is for trusted development, including cluster administration with
-operator-provided access. It does not isolate the network.
+The node is for trusted development, including cluster administration. No
+container or sandbox separates the agents from your account: they run as you,
+with your `sudo`, SSH keys and kubeconfig.
 
 - Codex: `approval_policy = "never"`, `sandbox_mode = "danger-full-access"`
   ([permissions](https://developers.openai.com/codex/agent-approvals-security)).
 - Claude Code: `bypassPermissions`, also requested by the `claude` alias
   ([permission modes](https://code.claude.com/docs/en/permission-modes)).
-  When managed settings disable bypass, Claude Code starts in auto mode, or
-  Manual if auto mode is unavailable. The `autoMode` block keeps the built-in
-  rules and describes the disposable
-  Pod ([auto mode config](https://code.claude.com/docs/en/auto-mode-config)).
-  Add your trusted infrastructure in each Pod under `/permissions` →
-  **Auto mode** and check it with `claude auto-mode config`.
+  When managed settings disable bypass, Claude Code starts in auto mode with
+  its built-in rules, or Manual if auto mode is unavailable
+  ([auto mode config](https://code.claude.com/docs/en/auto-mode-config)).
 - agy: `toolPermission = "always-proceed"`, `agentMode = "accept-edits"`,
   `allowNonWorkspaceAccess = true`
   ([settings](https://antigravity.google/docs/settings?tab=cli)); the `agy`
@@ -217,36 +190,49 @@ operator-provided access. It does not isolate the network.
 - Playwright MCP runs Chromium with `--no-sandbox`; Claude Code allows
   `mcp__playwright` tools by rule.
 
-The CLIs run as `node`. The operating principles scope each task and keep
-review-only requests read-only, but they are instructions, not a security
-boundary; with bypass available, Claude Code does not enforce plan mode
+The operating principles scope each task and keep review-only requests
+read-only, but they are instructions, not a security boundary; with bypass
+available, Claude Code does not enforce plan mode
 ([bypass mode](https://code.claude.com/docs/en/permission-modes#skip-all-checks-with-bypasspermissions-mode)).
 
 ## Configuration
 
-| Repository | Image |
-| --- | --- |
-| `operating-principles.md` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` |
-| `claude-settings.json` | `~/.claude/settings.json` |
-| `codex-config.toml` | `~/.codex/config.toml` |
-| `agy-settings.json` | `~/.gemini/antigravity-cli/settings.json` |
-| `herdr-config.toml` | `~/.config/herdr/config.toml` |
-| `bash_aliases` | `~/.bash_aliases` |
-| `nvim/init.lua` | `~/.config/nvim/init.lua` |
-| `.claude/skills/` | `~/.claude/skills/` |
-| `.agents/skills/` | `~/.claude/skills/`, `~/.agents/skills/`, `~/.gemini/config/skills/` |
-| `scripts/git-ndiff` | `/usr/local/bin/git-ndiff` |
-| `scripts/herdr` | `/usr/local/bin/herdr`, which runs `/opt/herdr/herdr` |
+`install.sh` links the files it alone writes and merges the ones the tools
+also write:
 
-The build also installs Claude Code's code-intelligence plugins, registers
-Playwright MCP at user scope, installs Herdr's agent integrations and skill,
-and turns off Claude Code's left-arrow agents view so Herdr owns
-backgrounding. The working directory is `/workspace`.
+| Repository | Node | How |
+| --- | --- | --- |
+| `operating-principles.md` | `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/AGENTS.md` | link |
+| `.claude/skills/<name>/` | `~/.claude/skills/<name>` | link |
+| `.agents/skills/<name>/` | the same name under `~/.claude/skills/`, `~/.agents/skills/`, `~/.gemini/config/skills/` | link |
+| `nvim/init.lua` | `~/.config/nvim/init.lua` | link |
+| `bashrc.sh` | `~/.bashrc.d/code-devcontainer.sh` | link |
+| `claude-settings.json` | `~/.claude/settings.json` | merge |
+| `codex-config.toml` | `~/.codex/config.toml` | merge |
+| `agy-settings.json` | `~/.gemini/antigravity-cli/settings.json` | merge |
+| `herdr-config.toml` | `~/.config/herdr/config.toml` | merge |
+| `scripts/git-ndiff` | `/usr/local/bin/git-ndiff` | copy |
 
-The image sets no model: each CLI uses the one chosen with `/model`. Codex
-uses `high` reasoning effort and `xhigh` in plan mode. Codex memories and
-`history.jsonl` are off; Claude Code auto memory is off and its transcripts
-are kept three days.
+A merge (`scripts/merge_config.py`) sets the repository's keys and keeps
+every other key, comment and layout, such as a chosen model, hooks or trusted
+projects. Tables merge deeply; arrays keep their entries and gain the
+repository's; each `mcp_servers.<name>` entry is replaced whole. A symlinked
+file's target is updated. A key removed from the repository stays on nodes
+that already have it. A file in a link's place
+that differs from the repository moves to
+`~/.local/state/code-devcontainer/backup/<time>/`. On Ubuntu, `install.sh`
+adds a loop to `~/.bashrc` that loads `~/.bashrc.d`.
+
+The installer also installs Claude Code's code-intelligence plugins,
+registers Playwright MCP at user scope, installs Herdr's agent integrations
+and the [`herdr` skill](https://github.com/herdrdev/herdr/blob/master/skills/herdr/SKILL.md)
+from upstream `master`, and turns off Claude Code's left-arrow agents view so
+Herdr owns backgrounding.
+
+The repository sets no model: each CLI uses the one chosen with `/model`.
+Codex uses `high` reasoning effort and `xhigh` in plan mode. Codex memories
+and `history.jsonl` are off; Claude Code auto memory is off and its
+transcripts are kept three days.
 
 Agents stay on the terminal's main screen, so their output lands in Herdr's
 scrollback (50 MB per pane) for `herdr agent read`. Notifications reach the
@@ -255,25 +241,21 @@ outer terminal through Herdr and the terminal bell. The `codex` alias adds
 therefore not available. Claude Remote Control starts with every interactive
 session and needs a `claude.ai` login.
 
-## Build
+## CI
 
 CI validates the settings files against their published schemas, parses the
 TOML files and checks that the two Playwright MCP pins match. Pull requests
-also build `linux/amd64`, which runs the image smoke test;
-`gh workflow run ci.yml` builds both architectures. Renovate runs weekly and
-automerges non-major updates after the required `validate-config` and `build`
-checks pass.
+also build the runtime image for `linux/amd64` and run `install.sh` twice in
+Rocky Linux 9 and 10 and Ubuntu 24.04 and 26.04 containers;
+`gh workflow run ci.yml` does both on amd64 and arm64. The required `build`
+check passes when both succeed. Renovate runs weekly and automerges non-major
+updates after the required `validate-config` and `build` checks pass.
 
-The release workflow publishes `:latest` weekly or on manual dispatch,
-building each architecture on a native runner without cache.
-
-To build locally, use the native architecture (`linux/arm64` or
-`linux/amd64`). `--format docker` keeps the Dockerfile's `SHELL`
-([Podman `--format`](https://docs.podman.io/en/latest/markdown/podman-build.1.html#format));
-the optional secret authenticates the Neovim release lookup; `--no-cache`
-refreshes unpinned tools:
+The release workflow publishes the image's `:latest` weekly or on manual
+dispatch, building each architecture on a native runner without cache.
+To build it locally, `--format docker` keeps the Dockerfile's `SHELL`
+([Podman `--format`](https://docs.podman.io/en/latest/markdown/podman-build.1.html#format)):
 
 ```bash
-GH_TOKEN="$(gh auth token)" podman build --format docker --platform linux/arm64 \
-  --secret id=github_token,env=GH_TOKEN -t code-devcontainer:local .
+podman build --format docker -t code-devcontainer:local .
 ```

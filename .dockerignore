@@ -1,6 +1,2 @@
-.git
-.github
-**/__pycache__
-**/.DS_Store
-README.md
-AGENTS.md
+*
+!toolchains.sh
