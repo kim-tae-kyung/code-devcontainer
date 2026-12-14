@@ -45,17 +45,25 @@ come from the cluster's own installer.
 
 ### Connect
 
-From another machine, attach to the node's Herdr session:
+From a machine with Herdr and SSH access to the node, attach to the node's
+Herdr server
+([remote attach](https://herdr.dev/tui/docs/persistence-remote/#remote-attach-over-ssh)):
 
 ```bash
-ssh -t <node> "TERM_PROGRAM=$TERM_PROGRAM ~/.local/bin/herdr"
+herdr --remote <node>   # an SSH config host or ssh://user@host:port
 ```
 
-`herdr` starts or reattaches to the session; `TERM_PROGRAM` lets it send
-desktop notifications to your terminal. Detach with `Ctrl-b q` rather than
-closing the terminal; `herdr server stop` ends the session and its panes.
-Herdr resumes agent panes after a server restart
-([session state](https://herdr.dev/docs/session-state/)).
+The node runs the panes and agents. Your local Herdr draws the UI with its own
+keybindings and presentation settings
+([configuration](https://herdr.dev/tui/docs/configuration/#reload-config));
+for desktop notifications, set `[ui.toast] delivery = "terminal"` in its
+config (default `off`). It finds the node's `~/.local/bin/herdr`; compatible
+versions need not match.
+
+Detach with `Ctrl-b q`; the node's session keeps running. `herdr server stop`
+on the node ends the session and its panes; after a restart, Herdr resumes the
+agent sessions its integrations reported
+([session state](https://herdr.dev/tui/docs/session-state/#native-agent-session-restore)).
 
 ### First login
 
@@ -218,10 +226,8 @@ every other key, comment and layout, such as a chosen model, hooks or trusted
 projects. Tables merge deeply; arrays keep their entries and gain the
 repository's; each `mcp_servers.<name>` entry is replaced whole. A symlinked
 file's target is updated. A key removed from the repository stays on nodes
-that already have it. A file in a link's place
-that differs from the repository moves to
-`~/.local/state/code-devcontainer/backup/<time>/`. On Ubuntu, `install.sh`
-adds a loop to `~/.bashrc` that loads `~/.bashrc.d`.
+that already have it. A link replaces whatever is in its place. On Ubuntu,
+`install.sh` adds a loop to `~/.bashrc` that loads `~/.bashrc.d`.
 
 The installer also installs Claude Code's code-intelligence plugins,
 registers Playwright MCP at user scope, installs Herdr's agent integrations
@@ -235,11 +241,11 @@ and `history.jsonl` are off; Claude Code auto memory is off and its
 transcripts are kept three days.
 
 Agents stay on the terminal's main screen, so their output lands in Herdr's
-scrollback (50 MB per pane) for `herdr agent read`. Notifications reach the
-outer terminal through Herdr and the terminal bell. The `codex` alias adds
-`--no-daemon` so Herdr can resume Codex panes; Codex Remote Control is
-therefore not available. Claude Remote Control starts with every interactive
-session and needs a `claude.ai` login.
+scrollback (50 MB per pane) for `herdr agent read`. Herdr's notifications
+follow the attached client's `[ui.toast]` setting; agents also ring the
+terminal bell. The `codex` alias adds `--no-daemon` so Herdr can resume Codex
+panes; Codex Remote Control is therefore not available. Claude Remote Control
+starts with every interactive session and needs a `claude.ai` login.
 
 ## CI
 

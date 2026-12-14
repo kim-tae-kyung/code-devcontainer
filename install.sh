@@ -127,23 +127,12 @@ npx -y "playwright@$playwright" install "${with_deps[@]}" --no-shell chromium
 npx -y "playwright@$playwright" screenshot --browser=chromium --channel=chromium about:blank "$tmp/launch.png"
 
 # --- Configuration --------------------------------------------------------------------------------
-backup="$HOME/.local/state/code-devcontainer/backup/$(date +%Y%m%d-%H%M%S)"
-# link SRC DEST: DEST becomes a link to the repository's SRC. An identical copy is replaced; anything
-# else moves to the backup directory, outside every directory a shell or agent loads.
+# link SRC DEST: DEST becomes a link to the repository's SRC, replacing whatever is there.
 link() {
   local src="$REPO/$1" dest=$2
   # Also true when a parent directory of DEST links into the repository.
   if [ "$src" -ef "$dest" ]; then return; fi
-  if [ -e "$dest" ] || [ -L "$dest" ]; then
-    if [ ! -L "$dest" ] && { { [ -f "$src" ] && [ -f "$dest" ] && cmp -s -- "$src" "$dest"; } ||
-      { [ -d "$src" ] && [ -d "$dest" ] && diff -rq --no-dereference -- "$src" "$dest" >/dev/null 2>&1; }; }; then
-      rm -rf -- "$dest"
-    else
-      mkdir -p -- "$(dirname -- "$backup/${dest#"$HOME"/}")"
-      mv -- "$dest" "$backup/${dest#"$HOME"/}"
-      echo "Moved $dest to $backup"
-    fi
-  fi
+  rm -rf -- "$dest"
   mkdir -p -- "$(dirname -- "$dest")"
   ln -s -- "$src" "$dest"
 }
