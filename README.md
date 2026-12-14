@@ -2,15 +2,18 @@
 
 Sets up a Linux node for AI-assisted development with Claude Code, Codex and
 the Antigravity CLI (`agy`) in [Herdr](https://herdr.dev), and publishes a
-runtime image with the same toolchains for running project processes in
-containers on that node.
+runtime image with the same toolchains at the same paths for running project
+processes in Pods on that node.
 
 ## Contents
 
-- `toolchains.sh`: Node.js 26 with Yarn Classic, Go, Rust (stable, minimal
-  profile), [uv](https://docs.astral.sh/uv/) with CPython 3.14, a C toolchain
-  and Git. The node installer and the runtime image both run it.
+- `toolchains.sh`: Node.js 26 with Yarn Classic in `/opt/node`, Go in
+  `/usr/local/go`, [uv](https://docs.astral.sh/uv/) and
+  [watchfiles](https://watchfiles.helpmanual.io/) in `/usr/local/bin`,
+  CPython 3.14 in `/opt/python`, a C toolchain and Git, usable by any user.
+  The node installer and the runtime image both run it as root.
 - `install.sh`, on the node:
+  - Rust (stable, minimal profile) for the user
   - Agents: Claude Code, Codex, Antigravity CLI, Herdr with their session
     integrations
   - Browser: [Playwright MCP](https://github.com/microsoft/playwright-mcp)
@@ -160,22 +163,25 @@ and need a Codex login (`codex login status`). Use `/codex` or plain language
 
 ## Runtime image
 
-The image holds `toolchains.sh`'s toolchains on Ubuntu 26.04, without agents
-or configuration. Its user `ubuntu` (uid 1000) has passwordless `sudo`;
-global npm packages, uv tools and Python go under `/home/ubuntu/.local`.
-With rootless Podman, map your user onto it so files written to a bind mount
-belong to you:
+The image holds `toolchains.sh`'s toolchains on Ubuntu 26.04 at the node's
+paths, without agents or configuration. It runs as any uid; give it a writable
+`HOME`. A project environment created on the node works in the image when
+mounted at the same path: `node_modules`, or a venv made from
+`/usr/local/bin/python3.14` (`uv venv --no-managed-python --python 3.14`),
+which links the interpreter through uv's minor-version link
+(`/opt/python/cpython-3.14-*`) and so survives patch upgrades. Run it as your
+own uid so files it writes to a mount belong to you, for example in a Pod
+with `runAsUser`, `runAsGroup` and `HOME` on an `emptyDir`, or with rootless
+Podman:
 
 ```bash
-podman run --rm -it --init --userns keep-id:uid=1000,gid=1000 \
+podman run --rm -it --init --userns keep-id -e HOME=/tmp \
   -v "$PWD:$PWD" -w "$PWD" ghcr.io/kim-tae-kyung/code-devcontainer:latest bash
 ```
 
 On an SELinux host in enforcing mode, add `--security-opt label=disable` or
 relabel the mount with `:z`
 ([Podman volumes](https://docs.podman.io/en/latest/markdown/podman-run.1.html#volume-v-source-volume-host-dir-container-dir-options)).
-Create project environments inside it, for example
-`uv venv --python 3.14 --no-python-downloads` or `yarn install`.
 
 ## Security model
 

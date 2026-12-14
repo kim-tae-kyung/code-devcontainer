@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the coding-agent environment on a Rocky Linux 9/10 or Ubuntu 24.04/26.04 node:
-# toolchains.sh, editor and CLI tools, Claude Code, Codex, agy, Herdr and this repository's
+# toolchains.sh, Rust, editor and CLI tools, Claude Code, Codex, agy, Herdr and this repository's
 # configuration, then checks the result. Run it as the user who works on the node, with sudo;
 # rerun it after a pull to apply the repository again.
 set -euo pipefail
@@ -11,7 +11,15 @@ PLAYWRIGHT_MCP_VERSION=0.0.87
 # PATH for the installed tools, also when sudo resets it.
 . "$REPO/bashrc.sh"
 
-"$REPO/toolchains.sh"
+sudo "$REPO/toolchains.sh"
+if [ -x "$HOME/.cargo/bin/rustup" ]; then
+  rustup update stable
+else
+  curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs |
+    sh -s -- -y --no-modify-path --profile minimal --default-toolchain stable
+fi
+# Global packages go to ~/.local, so npm install -g needs no sudo.
+npm config set prefix "$HOME/.local"
 
 . /etc/os-release
 case "$(uname -m)" in
@@ -230,6 +238,7 @@ test -f "$(rustc --print sysroot)/lib/rustlib/src/rust/library/std/src/lib.rs"
 node --version
 yarn --version
 uv --version
+watchfiles --version
 "python$(sed -n 's/^PYTHON_VERSION=//p' "$REPO/toolchains.sh")" --version
 black --version
 isort --version
