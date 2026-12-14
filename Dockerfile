@@ -21,7 +21,7 @@ RUN /tmp/toolchains.sh && \
     node --version && yarn --version && go version && uv --version && watchfiles --version && \
     "python$1" --version && \
     uv venv --no-managed-python --no-python-downloads --python "$1" "$HOME/venv" && \
-    readlink "$HOME/venv/bin/python" | grep -q "^/opt/python/cpython-$1-" && \
+    [ "$HOME/venv/bin/python" -ef "/usr/local/bin/python$1" ] && \
     "$HOME/venv/bin/python" -c "import ssl, sqlite3"' _ "${python}" && \
   rm -rf /tmp/smoke
 
