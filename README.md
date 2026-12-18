@@ -246,12 +246,16 @@ Codex uses `high` reasoning effort and `xhigh` in plan mode. Codex memories
 and `history.jsonl` are off; Claude Code auto memory is off and its
 transcripts are kept three days.
 
-Agents stay on the terminal's main screen, so their output lands in Herdr's
-scrollback (50 MB per pane) for `herdr agent read`. Herdr's notifications
-follow the attached client's `[ui.toast]` setting; agents also ring the
-terminal bell. The `codex` alias adds `--no-daemon` so Herdr can resume Codex
-panes; Codex Remote Control is therefore not available. Claude Remote Control
-starts with every interactive session and needs a `claude.ai` login.
+Claude Code, Codex and agy run on the terminal's alternate screen and scroll
+their own transcripts: Herdr's scrolled view of main-screen output can drop
+rows ([herdr#5750](https://github.com/herdrdev/herdr/issues/5750)).
+`herdr agent read` pages through an idle agent's transcript
+([alternate-screen history reads](https://herdr.dev/tui/docs/agent-automation/#alternate-screen-history-reads)).
+Herdr's notifications follow the attached client's `[ui.toast]` setting;
+agents also ring the terminal bell. The `codex` alias adds `--no-daemon` so
+Herdr can resume Codex panes; Codex Remote Control is therefore not available.
+Claude Remote Control starts with every interactive session and needs a
+`claude.ai` login.
 
 ## CI
 

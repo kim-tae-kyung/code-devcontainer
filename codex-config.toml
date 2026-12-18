@@ -17,13 +17,12 @@ persistence = "none"
 enabled = false
 
 [tui]
-# Stay on the main screen and keep every row so Herdr's scrollback holds the
-# transcript; from a Herdr pane only BEL reaches the outer terminal.
+# Alternate screen also under SSH, where `auto` can stay inline. From a Herdr
+# pane only BEL reaches the outer terminal.
 notifications = true
 notification_method = "bel"
 notification_condition = "always"
-alternate_screen = "never"
-terminal_resize_reflow_max_rows = 0
+alternate_screen = "always"
 
 [mcp_servers.playwright]
 # Keep the version equal to PLAYWRIGHT_MCP_VERSION in install.sh.

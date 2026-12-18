@@ -3,5 +3,6 @@
   "agentMode": "accept-edits",
   "toolPermission": "always-proceed",
   "allowNonWorkspaceAccess": true,
+  "altScreenMode": "always",
   "notifications": true
 }

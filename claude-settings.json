@@ -19,7 +19,7 @@
     ]
   },
   "preferredNotifChannel": "terminal_bell",
-  "tui": "default",
+  "tui": "fullscreen",
   "autoMemoryEnabled": false,
   "skipDangerousModePermissionPrompt": true,
   "remoteControlAtStartup": true,
