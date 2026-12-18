@@ -7,7 +7,7 @@ set -euo pipefail
 
 REPO="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 # Keep equal to the @playwright/mcp argument in codex-config.toml.
-PLAYWRIGHT_MCP_VERSION=0.0.87
+PLAYWRIGHT_MCP_VERSION=0.0.88
 # PATH for the installed tools, also when sudo resets it.
 . "$REPO/bashrc.sh"
 
