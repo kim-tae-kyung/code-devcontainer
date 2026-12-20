@@ -23,8 +23,9 @@ npm config set prefix "$HOME/.local"
 
 . /etc/os-release
 case "$(uname -m)" in
-  x86_64) ARCH=amd64 NVIM_ARCH=x86_64 ;;
-  aarch64) ARCH=arm64 NVIM_ARCH=arm64 ;;
+  # agg's x86_64 glibc build needs glibc 2.38, newer than Rocky Linux 9's; its musl build is static.
+  x86_64) ARCH=amd64 NVIM_ARCH=x86_64 MAGICK_ARCH=x64 AGG_TARGET=x86_64-unknown-linux-musl ;;
+  aarch64) ARCH=arm64 NVIM_ARCH=arm64 MAGICK_ARCH=arm64 AGG_TARGET=aarch64-unknown-linux-gnu ;;
 esac
 # A container cannot load AppArmor profiles or nest the Codex sandbox.
 CONTAINER=
@@ -36,7 +37,7 @@ trap 'rm -rf "$tmp"' EXIT
 if [ "$ID" = rocky ]; then
   sudo dnf install -y epel-release
   sudo dnf install -y ripgrep tree diffutils bind-utils iproute iputils net-tools \
-    podman skopeo bubblewrap
+    podman skopeo bubblewrap tmux
   # Playwright installs Chromium's libraries only on Debian and Ubuntu. Weak dependencies would
   # add a desktop stack (PipeWire, Tracker, portals).
   sudo dnf install -y --setopt=install_weak_deps=False \
@@ -45,7 +46,7 @@ if [ "$ID" = rocky ]; then
     pango liberation-fonts
 else
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    ripgrep tree diffutils bind9-dnsutils iproute2 iputils-ping net-tools skopeo bubblewrap
+    ripgrep tree diffutils bind9-dnsutils iproute2 iputils-ping net-tools skopeo bubblewrap tmux
   # Rootless Podman needs its recommended packages (uidmap, a network helper, catatonit).
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y podman
   # Codex's sandbox needs this profile under Ubuntu 24.04's user namespace restriction; 26.04
@@ -90,6 +91,19 @@ curl -fsSL "$(glab_link checksums.txt)" | awk -v name="$glab_archive" '$2 == nam
 (cd "$tmp" && test -s glab.sha256 && sha256sum --check --quiet glab.sha256)
 tar -xzf "$tmp/$glab_archive" -C "$tmp" bin/glab
 sudo install -m 0755 "$tmp/bin/glab" /usr/local/bin/glab
+
+# Terminal recordings as GIFs: asciinema records, agg renders, ImageMagick 7 (`magick`) checks the
+# result. Upstream's portable build is the same ImageMagick on every supported OS.
+github_asset asciinema/asciinema "^asciinema-$(uname -m)-unknown-linux-gnu\$" "$tmp/asciinema"
+sudo install -m 0755 "$tmp/asciinema" /usr/local/bin/asciinema
+github_asset asciinema/agg "^agg-${AGG_TARGET}\$" "$tmp/agg"
+sudo install -m 0755 "$tmp/agg" /usr/local/bin/agg
+github_asset ImageMagick/ImageMagick \
+  "^ImageMagick-[0-9.-]+-portable-Q16-HDRI-linux-${MAGICK_ARCH}\\.tar\\.xz\$" "$tmp/magick.tar.xz"
+sudo rm -rf /opt/imagemagick
+sudo install -d /opt/imagemagick
+sudo tar --no-same-owner -xJf "$tmp/magick.tar.xz" -C /opt/imagemagick --strip-components=1
+sudo ln -sfn /opt/imagemagick/bin/magick /usr/local/bin/magick
 
 sudo install -m 0755 "$REPO/scripts/git-ndiff" /usr/local/bin/git-ndiff
 
@@ -247,6 +261,10 @@ command -v pyright-langserver >/dev/null
 typescript-language-server --version
 podman --version
 skopeo --version
+tmux -V
+asciinema --version
+agg --version
+magick -size 2x2 xc:red xc:blue gif:- | magick identify - >/dev/null
 python3 "$REPO/scripts/check_neovim.py"
 for tool in kubectl helm; do
   command -v "$tool" >/dev/null || echo "warning: $tool is not installed; the cluster's installer provides it"

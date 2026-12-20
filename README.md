@@ -23,6 +23,8 @@ processes in Pods on that node.
     code-intelligence plugins; formatters `black`, `isort`, `rustfmt`
   - Tools: Neovim 0.13+ (default editor), `gh`, `glab`, `jq`, `yq`,
     `ripgrep`, `tree`, Podman, Skopeo, networking utilities
+  - Terminal recording: `tmux`, `asciinema`, `agg` (GIF) and ImageMagick 7
+    (`magick`)
   - Claude Code skills: `codex` and `codex-imagegen` delegate to Codex
   - Skills for all three agents: `tidy` keeps a task's changes and a
     repository's agent instructions concise, compact and generic; the
