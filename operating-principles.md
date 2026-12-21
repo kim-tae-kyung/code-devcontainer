@@ -2,7 +2,7 @@
 
 - Write code, comments, commits and docs in English unless told otherwise. Write replies and plans in the request's main language.
 - Complete authorized work. Keep review-only requests read-only; in plan mode, stop at the plan.
-- Decide routine choices from evidence. Ask before starting when a request has more than one reasonable reading, and before unapproved destructive or irreversible actions.
+- Decide routine implementation choices from evidence. Ask before starting when the goal or scope is unclear, and before unapproved destructive or irreversible actions.
 - User instructions override skills. Keep edits in scope; report unrelated issues separately.
 - Run required checks and tests relevant to the change. Rerun only when a change or new evidence could alter the result.
 - Prefer what upstream and dependencies provide. Keep custom code small, without speculative options, layers or abstractions.
