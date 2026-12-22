@@ -3,10 +3,10 @@ name: tidy
 description: >-
   Make code, comments, docs and coding-agent instructions (AGENTS.md,
   CLAUDE.md, rules, skills, subagents, commands) concise, compact and
-  generic, recording only current behavior, TODOs and known issues. Use on
-  the current task's changes after each verified change, before committing
-  and before finishing; use on given paths or a repository's agent
-  instructions when asked to tidy, trim, clean up or audit them
+  generic, recording only current behavior, TODOs and known issues. Use
+  once on the current task's finished changes, before committing or
+  finishing; use on given paths or a repository's agent instructions when
+  asked to tidy, trim, clean up or audit them
   ("정리해줘", "지침 개선해줘", "AGENTS.md 정리해줘", "스킬 정리해줘").
 ---
 
@@ -91,18 +91,11 @@ agent would otherwise get the work wrong
 ## Steps
 
 1. List the scope; for Instructions, with `wc -lw` counts.
-2. For Instructions, if the `codex` skill is available, have Codex audit
-   the same files read-only, given the scope and these criteria but not
-   your classification. For an audit-only request, report here.
-3. Edit by the criteria. Outside the task's own changes, keep behavior
+2. Edit by the criteria. Outside the task's own changes, keep behavior
    unchanged: list the config, code or pin changes the revision suggests
    and ask before making them.
-4. For Instructions, have Codex review the diff once if available. Accept
-   findings that show a lost obligation or a wrong statement; reject those
-   that restore removed text without evidence that an agent needs it.
-5. Once, on the final text: run the checks for the touched files and open
+3. Once, on the final text: run the checks for the touched files and open
    the links added or used for a workaround decision.
-6. Report what was removed or rewritten, workaround links and their state,
+4. Report what was removed or rewritten, workaround links and their state,
    known issues without a report, proposed behavior changes and problems
-   outside the scope. For Instructions, add before and after totals,
-   rejected review points and any skipped Codex pass.
+   outside the scope. For Instructions, add before and after totals.

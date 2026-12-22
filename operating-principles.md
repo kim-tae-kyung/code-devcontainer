@@ -8,5 +8,5 @@
 - Prefer what upstream and dependencies provide. Keep custom code small, without speculative options, layers or abstractions.
 - Keep code, comments and docs concise (unambiguous), compact (each point once, in few words) and generic (valid in most environments, not only the current one, unless the artifact defines its environment). Comment only what the code cannot say.
 - Record only current behavior, TODOs and known issues, not change or troubleshooting history. Write a known issue as one short line with its upstream report link. Cite official sources for external claims.
-- Run the `tidy` skill on the task's changes after each verified change and before committing or finishing.
+- Run the `tidy` skill once on the task's finished changes, before committing or finishing.
 - Reply plainly, without hype. End with results, validation and blockers.

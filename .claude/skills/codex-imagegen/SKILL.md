@@ -28,8 +28,9 @@ skill chooses the destination and verifies the result.
   wait for the notifications.
 - End argument prompts with `< /dev/null`
   ([codex#20919](https://github.com/openai/codex/issues/20919)); use
-  `- < /tmp/<file>` for prompts with apostrophes or several paragraphs. Send
-  stderr to a uniquely named log, never to `/dev/null`.
+  `- < /abs/tmp/<file>` for prompts with apostrophes or several paragraphs.
+  Send stderr to a uniquely named log, never to `/dev/null`. `/abs/tmp` is
+  the session's scratchpad directory, or `/tmp` without one.
 - The prompt must contain the literal `$imagegen`; keep it in single quotes or
   a prompt file.
 - Destination: an absolute `.png` path inside the project (default
@@ -47,13 +48,13 @@ skill chooses the destination and verifies the result.
 
 ```bash
 mkdir -p /abs/project/assets
-codex exec --ephemeral --skip-git-repo-check -C /abs/project/assets '$imagegen Create a 1536x1024 flat infographic titled "Onboarding in 3 steps" with three numbered boxes: "Sign up", "Verify email", "Create a project". White background, no other text. Copy the final PNG to /abs/project/assets/onboarding.png and print that path as the last line.' < /dev/null 2> /tmp/codex-imagegen-onboarding.log
+codex exec --ephemeral --skip-git-repo-check -C /abs/project/assets '$imagegen Create a 1536x1024 flat infographic titled "Onboarding in 3 steps" with three numbered boxes: "Sign up", "Verify email", "Create a project". White background, no other text. Copy the final PNG to /abs/project/assets/onboarding.png and print that path as the last line.' < /dev/null 2> /abs/tmp/codex-imagegen-onboarding.log
 ```
 
 ## Edit
 
 ```bash
-codex exec -i /abs/project/assets/hero.png --ephemeral --skip-git-repo-check -C /abs/project/assets '$imagegen The attached image is the edit target. Change only the background to a warm sunset gradient. Save the result as /abs/project/assets/hero-sunset.png and print that path as the last line.' < /dev/null 2> /tmp/codex-imagegen-hero.log
+codex exec -i /abs/project/assets/hero.png --ephemeral --skip-git-repo-check -C /abs/project/assets '$imagegen The attached image is the edit target. Change only the background to a warm sunset gradient. Save the result as /abs/project/assets/hero-sunset.png and print that path as the last line.' < /dev/null 2> /abs/tmp/codex-imagegen-hero.log
 ```
 
 ## Verify

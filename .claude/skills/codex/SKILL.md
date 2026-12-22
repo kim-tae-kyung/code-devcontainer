@@ -25,13 +25,15 @@ progress to stderr ([CLI options](https://learn.chatgpt.com/docs/cli/reference))
 ## Call rules
 
 - Pass `--ephemeral` and `--skip-git-repo-check`.
+- `/abs/tmp` below is the session's scratchpad directory, or `/tmp` without
+  one.
 - Quote prompts and paths. For apostrophes or long prompts, write a uniquely
-  named temporary file and pass `- < /tmp/<file>`.
+  named temporary file and pass `- < /abs/tmp/<file>`.
 - End every other call with `< /dev/null`: with a non-TTY stdin, `codex exec`
   waits for EOF, and the Bash tool's stdin stays open
   ([codex#20919](https://github.com/openai/codex/issues/20919)).
-- Send stderr to a uniquely named log (`2> /tmp/codex-<slug>.log`), never to
-  `/dev/null`, and read its tail when a call fails or prints nothing. If the
+- Send stderr to a uniquely named log (`2> /abs/tmp/codex-<slug>.log`), never
+  to `/dev/null`, and read its tail when a call fails or prints nothing. If the
   active mode forbids writing the log, leave stderr unredirected.
 - Inherit the configured sandbox: omit `-s` and state the scope in the prompt
   ("Do not modify any files" for questions and reviews). Pass `-s read-only`
@@ -42,8 +44,8 @@ progress to stderr ([CLI options](https://learn.chatgpt.com/docs/cli/reference))
   `-s`. Never pass `--dangerously-bypass-approvals-and-sandbox`.
 - In plan mode, pass an existing plan file or the plan text; create a
   temporary file only where the mode allows it.
-- Report Codex's final message verbatim, then at most three lines of your own
-  assessment. Apply findings only when the request includes implementation.
+- Report Codex's final message verbatim, then your own short assessment.
+  Apply findings only when the request includes implementation.
 - Retry a recoverable failure once, after checking for partial edits. If Codex
   is not logged in, ask the user to run `codex login`.
 
@@ -64,7 +66,7 @@ starting a second copy.
 ## Ask or delegate
 
 ```bash
-codex exec --ephemeral --skip-git-repo-check 'Explain the retry logic in src/queue.ts and list the edge cases it misses. Do not modify any files.' < /dev/null 2> /tmp/codex-retry-logic.log
+codex exec --ephemeral --skip-git-repo-check 'Explain the retry logic in src/queue.ts and list the edge cases it misses. Do not modify any files.' < /dev/null 2> /abs/tmp/codex-retry-logic.log
 ```
 
 When the user asked Codex to edit files, say so in the prompt and show
@@ -73,7 +75,7 @@ When the user asked Codex to edit files, say so in the prompt and show
 ## Review a plan
 
 ```bash
-codex exec --ephemeral --skip-git-repo-check 'Review the implementation plan at /abs/path/plan.md for the repository in the current directory. Do not modify any files. Report: a verdict (approve, approve with changes, rework); wrong or unverified assumptions, each with the file or command that disproves it; missing steps, ordering problems and risks; anything simpler that meets the same goal. Cite paths. Do not rewrite the plan.' < /dev/null 2> /tmp/codex-plan-review.log
+codex exec --ephemeral --skip-git-repo-check 'Review the implementation plan at /abs/path/plan.md for the repository in the current directory. Do not modify any files. Report: a verdict (approve, approve with changes, rework); wrong or unverified assumptions, each with the file or command that disproves it; missing steps, ordering problems and risks; anything simpler that meets the same goal. Cite paths. Do not rewrite the plan.' < /dev/null 2> /abs/tmp/codex-plan-review.log
 ```
 
 Return the report under a "Codex review" heading, then one line per point you
@@ -87,6 +89,6 @@ Global flags go before `review`. Pick one target: `--uncommitted`,
 A target flag and a prompt cannot be combined.
 
 ```bash
-codex exec --ephemeral --skip-git-repo-check review --uncommitted < /dev/null 2> /tmp/codex-review-uncommitted.log
-codex exec --ephemeral --skip-git-repo-check review 'Review the uncommitted changes. Focus on error handling.' < /dev/null 2> /tmp/codex-review-errors.log
+codex exec --ephemeral --skip-git-repo-check review --uncommitted < /dev/null 2> /abs/tmp/codex-review-uncommitted.log
+codex exec --ephemeral --skip-git-repo-check review 'Review the uncommitted changes. Focus on error handling.' < /dev/null 2> /abs/tmp/codex-review-errors.log
 ```

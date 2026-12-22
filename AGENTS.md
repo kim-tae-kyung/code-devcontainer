@@ -30,16 +30,7 @@ Maintenance notes for this repository. Nothing here is installed; nodes get
 
 `PLAYWRIGHT_MCP_VERSION` in `install.sh` and the `@playwright/mcp@` argument
 in `codex-config.toml` must match; CI checks this, Renovate updates both, and
-`install.sh` installs Chromium for the pinned server's Playwright. When
-opening this repository, check for a newer release:
-
-```bash
-npm view @playwright/mcp version
-rg -n 'PLAYWRIGHT_MCP_VERSION=|@playwright/mcp@' install.sh codex-config.toml
-```
-
-Raise both pins during implementation; for a review-only request, report the
-update without editing.
+`install.sh` installs Chromium for the pinned server's Playwright.
 
 ## Build
 
