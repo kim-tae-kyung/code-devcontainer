@@ -198,6 +198,9 @@ with your `sudo`, SSH keys and kubeconfig.
   When managed settings disable bypass, Claude Code starts in auto mode with
   its built-in rules, or Manual if auto mode is unavailable
   ([auto mode config](https://code.claude.com/docs/en/auto-mode-config)).
+  `bashrc.sh` also turns off the prompt that bypass keeps for dangerous `rm`
+  commands, so even `rm -rf ~` can run unasked
+  ([removal prompt](https://code.claude.com/docs/en/permission-modes#turn-off-the-critical-path-removal-prompt-in-bypasspermissions-mode)).
 - agy: `toolPermission = "always-proceed"`, `agentMode = "accept-edits"`,
   `allowNonWorkspaceAccess = true`
   ([settings](https://antigravity.google/docs/settings?tab=cli)); the `agy`

@@ -8,6 +8,10 @@ done
 unset dir
 export PATH EDITOR=nvim VISUAL=nvim
 
+# Turn off the prompt that bypass mode keeps for dangerous rm commands. Claude Code
+# ignores this variable in settings.json:
+# https://code.claude.com/docs/en/permission-modes#turn-off-the-critical-path-removal-prompt-in-bypasspermissions-mode
+export CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS=1
 alias claude='claude --dangerously-skip-permissions'
 alias agy='agy --dangerously-skip-permissions'
 # Keep the app server in the pane so Herdr can resume Codex sessions:
